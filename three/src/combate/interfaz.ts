@@ -5,7 +5,7 @@ import { FICHAS, MEJORAS, OLEADAS, type Mejora, type Partida } from './reglas';
 
 const $ = (id: string) => document.getElementById(id)!;
 const nodo = (clase: string, padre: HTMLElement, texto = '') => { const n = document.createElement('div'); n.className = clase; n.textContent = texto; padre.append(n); return n; };
-interface Barra { caja: HTMLElement; vida: HTMLElement; resto: HTMLElement; vista: number }
+interface Barra { caja: HTMLElement; vida: HTMLElement; resto: HTMLElement; temple: HTMLElement; aviso: HTMLElement; vista: number }
 export class Interfaz {
   private barras = new Map<number, Barra>(); private v = new THREE.Vector3(); private resto = 1; private restoJefe = 1; private cifras: { n: HTMLElement; p: THREE.Vector3; t: number }[] = []; private aviso = 0;
   private pon(n: HTMLElement, p: THREE.Vector3, c: THREE.Camera) { this.v.copy(p).project(c); const dentro = this.v.z < 1 && Math.abs(this.v.x) < 1.1 && Math.abs(this.v.y) < 1.1; n.style.transform = `translate(${((this.v.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - this.v.y) / 2 * innerHeight).toFixed(1)}px)`; n.style.visibility = dentro ? 'visible' : 'hidden'; }
@@ -15,11 +15,13 @@ export class Interfaz {
     $('vida').style.transform = `scaleX(${x})`; $('vida-resto').style.transform = `scaleX(${this.resto})`; $('aguante').style.transform = `scaleX(${p.aguante / p.aguanteMax})`; $('estado').classList.toggle('grave', x < .3 && x > 0); $('estado').classList.toggle('sin-aire', p.aguante <= 0);
     $('vida-n').textContent = `${Math.ceil(yo.vida)} / ${yo.vidaMax}`; $('nivel').textContent = `Nivel ${p.nivel}`; $('oleada').textContent = p.oleada ? `Oleada ${p.oleada} de ${OLEADAS.length}` : ''; 
     const jefe = p.rivales.find(r => r.tipo === 'campeon'); $('jefe').hidden = !jefe || jefe.estado === 'muerto' && jefe.t > 2; if (jefe) { this.restoJefe = baja(this.restoJefe, jefe.vida / jefe.vidaMax); $('jefe-vida').style.transform = `scaleX(${jefe.vida / jefe.vidaMax})`; $('jefe-resto').style.transform = `scaleX(${this.restoJefe})`; }
-    const vivas = new Set<number>();
+    if (jefe) $('jefe-temple').style.transform = `scaleX(${jefe.estado === 'rendido' ? 1 - jefe.t / jefe.dura : jefe.estado === 'rematado' ? 0 : jefe.temple / FICHAS.campeon.temple})`;
+    const vivas = new Set<number>(), presa = p.remate ? undefined : p.rendidoCerca();
     for (const r of p.rivales) {
       const f = figuras.get(r.id); if (!f || r.estado === 'muerto') continue; vivas.add(r.id); let b = this.barras.get(r.id);
-      if (!b) { const caja = nodo('rival', $('rivales')); nodo('mira', caja); const marco = nodo('marco', caja); b = { caja, resto: nodo('resto', marco), vida: nodo('lleno', marco), vista: 1 }; this.barras.set(r.id, b); }
+      if (!b) { const caja = nodo('rival', $('rivales')); nodo('mira', caja); const marco = nodo('marco', caja); b = { caja, resto: nodo('resto', marco), vida: nodo('lleno', marco), temple: nodo('lleno-temple', nodo('temple', caja)), aviso: nodo('orden', caja), vista: 1 }; this.barras.set(r.id, b); }
       b.vista = baja(b.vista, r.vida / r.vidaMax); b.vida.style.transform = `scaleX(${r.vida / r.vidaMax})`; b.resto.style.transform = `scaleX(${b.vista})`; b.caja.classList.toggle('fijado', p.fijado === r.id); b.caja.classList.toggle('aturdido', r.estado === 'aturdido'); b.caja.classList.toggle('es-jefe', r.tipo === 'campeon');
+      const rendido = r.estado === 'rendido', temple = rendido ? 1 - r.t / r.dura : r.estado === 'rematado' ? 0 : r.temple / FICHAS[r.tipo].temple; b.caja.classList.toggle('rendido', rendido); b.caja.classList.toggle('con-temple', temple > .01); b.temple.style.transform = `scaleX(${temple})`; const peligro = !!r.ataque?.rojo && r.tClip < r.ataque.golpes[0].hasta; b.caja.classList.toggle('peligro', peligro); const orden = peligro ? 'Esquívalo' : !rendido ? '' : presa === r ? 'Remátalo: golpe fuerte' : 'Rendido'; if (b.aviso.textContent !== orden) b.aviso.textContent = orden;
       f.cabeza.getWorldPosition(this.v); this.v.y += .42 * FICHAS[r.tipo].escala; this.pon(b.caja, this.v.clone(), c);
     }
     for (const [id, b] of this.barras) if (!vivas.has(id)) { b.caja.remove(); this.barras.delete(id); }

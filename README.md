@@ -15,13 +15,22 @@ Desde esta carpeta:
 | `sh taller.sh jugar` | Abre el combate en http://127.0.0.1:5460/combate.html |
 | `sh taller.sh visor` | Abre el visor en http://127.0.0.1:5460. Usa el mismo puerto que `jugar`: con uno abierto ya tienes las dos páginas |
 | `sh taller.sh personaje guerrero` | Cuerpo con esqueleto de 69 huesos y 33 animaciones de combate a 60 fotogramas por segundo |
-| `sh taller.sh personaje guerrera --sexo mujer --musculo .7` | Otro cuerpo. También `--peso`, `--altura`, `--edad` y `--clips` |
-| `sh taller.sh arena coliseo --radio 14 --columnas 12` | Arena de losas y ruinas |
+| `sh taller.sh personaje jugadora --sexo mujer --musculo .7` | Otro cuerpo. No uses el nombre `guerrera`: sobrescribiría la base guardada de la jugadora. También `--peso`, `--altura`, `--edad` y `--clips` |
+| `sh taller.sh ocaso` | Regenera el coliseo de pruebas actual y su GLB comprimido para el combate |
+| `sh taller.sh arena coliseo --radio 14 --columnas 12` | Regenera solo el modelo de pruebas anterior |
 | `sh taller.sh arma katana --hoja .72` | Katana |
 | `sh taller.sh abrir salida/personajes/guerrero.blend` | Abre Blender con los complementos del proyecto |
 | `cd three && npm run optimizar -- ../salida/personajes/guerrero.glb` | Copia ligera para la web en `salida/web` |
 
 Cada personaje, arena y arma salen en `.blend`, `.glb` (Three.js) y `.fbx` (Unreal). **Repetir un nombre sobrescribe sus tres archivos.** Si retocas uno a mano, guárdalo con otro nombre.
+
+## Plaza del Ocaso
+
+El círculo jugable tiene **32 m de diámetro**. El pavimento de piedra húmeda llega hasta los 42 m. El horizonte queda abierto hacia el valle y los acueductos. La niebla cruza los arcos derruidos y los escalones del templo. Las sombras de las nubes recorren la piedra mientras la luz pasa del ocaso a la noche a lo largo de cinco oleadas.
+
+Con el servidor local abierto, [recorre la plaza](http://127.0.0.1:5460/plaza.html), [mírala desde arriba](http://127.0.0.1:5460/plaza.html#arriba) o [entra de noche](http://127.0.0.1:5460/plaza.html#noche). Arrastra para girar la cámara y usa la rueda para acercarte. **1** recupera la vista frontal, **2** muestra los anillos desde arriba y **O** recorre las cinco fases de luz.
+
+Blender guarda la geometría y la oclusión en `salida/entornos/ocaso` en los tres formatos. El visor de modelos muestra el GLB con su propia luz de estudio. El combate y la vista de la plaza usan la copia de `salida/web` y comparten los materiales, el cielo, las sombras, el viento y el reflejo en los charcos de Three.js. Durante el combate, los pasos levantan gotas y los impactos fuertes agrietan el suelo hasta que reinicias la partida. [Recursos gráficos](docs/cielo-ocaso.md).
 
 ## Combate
 
@@ -33,7 +42,10 @@ Cinco oleadas contra el guerrero base, con una mejora entre una y otra y el Camp
 | Clic o K | Tajo rápido, hasta tres seguidos. Corriendo, embestida |
 | Clic derecho o L | Golpe fuerte, hasta tres seguidos |
 | Espacio o V | Esquivar rodando |
-| E o J | Guardia. Levantada justo a tiempo aturde al rival |
+| E o J | Guardia. Púlsala justo antes de cada golpe para pararlo. El rival sigue su serie, pero cada parada llena su barra amarilla y al final se rinde |
+| F, o golpe fuerte corriendo | Salto con caída. Gasta 40 de aguante. Si aciertas, rebotas hacia atrás; si fallas o lo repites mucho, quedas vendido |
+| Contorno rojo en un rival | Golpe imparable del Veterano y del Campeón. Esquívalo en el último momento y quedará abierto |
+| Golpe fuerte junto a un rendido | Lo remata. El Campeón pierde 170 de vida y se levanta |
 | Tab | Fijar a un rival |
 | Ratón o flechas | Cámara |
 | P, M | Pausa, sonido |
@@ -45,7 +57,7 @@ También hay código para mando, sin probar con uno.
 - El compás de cada golpe es su `curva` en `reglas.ts`: pares de segundos e instante de la animación. Más tiempo antes del tajo da más carga; menos durante el tajo, más pegada.
 - En la consola del navegador, con `npm run dev`: `const E = await combate.estudio(); E.mide()` dice si los pies patinan o se hunden y si alguna articulación da tirones. `E.poses` y `E.tira` sacan hojas de posturas.
 - `cd three && npm test` prueba las reglas.
-- `cd three && node herramientas/equilibrio.mjs` juega 120 partidas solo y dice cuántas gana. Úsalo después de cambiar vida o daño.
+- `cd three && node herramientas/equilibrio.mjs` juega 280 partidas solo y dice cuántas gana. Úsalo después de cambiar vida o daño.
 - `node herramientas/medir-clips.mjs <archivo.glb>` da el instante de impacto de cada animación. Los tiempos de los golpes salen de ahí.
 
 ## Carpetas

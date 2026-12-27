@@ -10,8 +10,8 @@ export class Sonido {
   }
   alterna() { this.callado = !this.callado; localStorage.setItem('tlw2.callado', this.callado ? '1' : '0'); if (this.sale) this.sale.gain.value = this.callado ? 0 : .7; return this.callado; }
   /** `lado`: de -1 a 1 */
-  suena(r: Ruido, vol = 1, lado = 0) {
+  suena(r: Ruido, vol = 1, lado = 0, tono = 1) {
     if (!this.ctx || !this.sale || this.callado) return; const ahora = this.ctx.currentTime; if (ahora - (this.ultimo.get(r) ?? -1) < .035) return; this.ultimo.set(r, ahora);
-    const g = GRUPOS[r], b = this.listos.get(g[Math.floor(Math.random() * g.length)]); if (!b) return; const s = this.ctx.createBufferSource(), v = this.ctx.createGain(), p = this.ctx.createStereoPanner(); s.buffer = b; s.playbackRate.value = .94 + Math.random() * .12; v.gain.value = vol; p.pan.value = Math.max(-.7, Math.min(.7, lado)); s.connect(v).connect(p).connect(this.sale); s.start();
+    const g = GRUPOS[r], b = this.listos.get(g[Math.floor(Math.random() * g.length)]); if (!b) return; const s = this.ctx.createBufferSource(), v = this.ctx.createGain(), p = this.ctx.createStereoPanner(); s.buffer = b; s.playbackRate.value = (.94 + Math.random() * .12) * tono; v.gain.value = vol; p.pan.value = Math.max(-.7, Math.min(.7, lado)); s.connect(v).connect(p).connect(this.sale); s.start();
   }
 }

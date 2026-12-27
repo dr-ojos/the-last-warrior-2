@@ -46,7 +46,7 @@ async function pon(tipo: 'personaje' | 'entorno', url: string | undefined) {
   $('datos').textContent = `Personaje: ${triangulos(puesto.personaje?.scene).toLocaleString('es')} triángulos\nEntorno: ${triangulos(puesto.entorno?.scene).toLocaleString('es')} triángulos`;
 }
 for (const [tipo, archivos] of [['personaje', personajes], ['entorno', entornos]] as const) {
-  const lista = $<HTMLSelectElement>(tipo), claves = Object.keys(archivos), pedido = new URLSearchParams(location.search).get(tipo) ?? (tipo === 'entorno' ? 'ocaso' : null);
+  const lista = $<HTMLSelectElement>(tipo), claves = Object.keys(archivos), pedido = new URLSearchParams(location.search).get(tipo) ?? (tipo === 'entorno' ? 'ocaso' : 'guerrero');
   lista.replaceChildren(...claves.map(k => new Option(nombre(k), k)), new Option(claves.length ? 'Ninguno' : 'Aún no hay ninguno', ''));
   lista.value = claves.find(k => nombre(k) === pedido) ?? claves[0] ?? ''; lista.onchange = () => void pon(tipo, archivos[lista.value]); void pon(tipo, archivos[lista.value]);
 }

@@ -31,6 +31,8 @@ Revisado el 27 de diciembre de 2026 en un Mac con M5 y 24 GB, macOS 26.7.3 y Ble
 
 La licencia GPL es del complemento, no de lo que modeles con él. Si un complemento trae modelos propios, como BagaPie, comprueba la licencia de ese modelo antes de publicarlo.
 
+Los [tres panoramas y la caliza de la Plaza del Ocaso](cielo-ocaso.md) se generaron para este proyecto con ImageGen. Las ruinas y el pavimento se construyen en Blender con el generador propio `ocaso.py`. No incorporan archivos de terceros ni se presentan como recursos CC0.
+
 ### Three.js
 
 | Librería | Para qué | Licencia |

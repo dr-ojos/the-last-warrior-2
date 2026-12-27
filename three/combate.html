@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Last Warrior 2 · Combate</title>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>The Last Warrior 2 · Combate</title>
 <style>
 :root{--tinta:#0b0d16;--hueso:#f3ead9;--gris:#b9b0a4;--sangre:#d8263a;--aire:#e6a93c;--azul:#6f9dff}
 *{box-sizing:border-box}[hidden]{display:none!important}
@@ -18,6 +18,9 @@ canvas{display:block;outline:0}h1,h2,p{margin:0}
 #jefe{position:absolute;left:50%;top:26px;width:min(620px,56vw);translate:-50%;display:grid;gap:6px;text-align:center;font-weight:800;font-style:italic;font-size:19px;text-shadow:0 1px 4px #000c}
 .rival,.cifra{position:absolute;left:0;top:0;will-change:transform}
 .marco{position:absolute;left:-38px;width:76px;height:7px;background:#0b0d16c8;border:1.5px solid var(--tinta);overflow:hidden}.es-jefe .marco{display:none}
+.temple{display:none;position:absolute;left:-38px;top:9px;width:76px;height:4px;background:#0b0d16c8;overflow:hidden}.con-temple .temple{display:block}.es-jefe .temple{display:none}.temple>div,#jefe-temple{position:absolute;inset:0;transform-origin:left;background:var(--aire)}.rendido .lleno-temple{background:var(--hueso)}
+.orden{position:absolute;left:0;top:-34px;translate:-50%;white-space:nowrap;font-weight:800;font-style:italic;font-size:17px;color:#ffd27a;text-shadow:-1px -1px 0 var(--tinta),1px -1px 0 var(--tinta),-1px 1px 0 var(--tinta),2px 2px 0 var(--tinta)}
+.peligro .orden{color:#ff6257;font-size:21px}
 .aturdido .marco{border-color:var(--aire)}.mira{display:none;position:absolute;left:-7px;top:-15px;width:14px;height:10px;background:var(--hueso);clip-path:polygon(0 0,50% 45%,100% 0,50% 100%)}.fijado .mira{display:block}
 .cifra{font-weight:800;font-style:italic;font-size:21px;text-shadow:-1px -1px 0 var(--tinta),1px -1px 0 var(--tinta),-1px 1px 0 var(--tinta),2px 2px 0 var(--tinta)}.cifra.mia{color:#ff8b7d}.cifra.critica{color:#ffd27a;font-size:30px}.cifra.parada{color:#cfe0ff;font-size:19px}
 #aviso{position:absolute;left:50%;top:24%;translate:-50% 0;text-align:center;opacity:0;transition:opacity .35s;text-shadow:0 2px 14px #000a}#aviso.ve{opacity:1}.grande{font-weight:800;font-style:italic;font-size:clamp(38px,6vw,72px);line-height:1;letter-spacing:-.02em;white-space:nowrap}.chico{font-size:18px;margin-top:8px}
@@ -33,11 +36,11 @@ dl{display:grid;grid-template-columns:auto 1fr;gap:5px 20px;margin:0;font-size:1
 @media(max-width:700px){#estado{left:16px;bottom:16px}#oleada{right:16px}.pantalla{padding:5vh 24px;gap:16px}}
 </style></head><body>
 <div id="hud"><div id="herida"></div><div id="rivales"></div>
-<div id="jefe" hidden><span>El Campeón</span><div class="riel"><div id="jefe-resto"></div><div id="jefe-vida"></div></div></div>
+<div id="jefe" hidden><span>El Campeón</span><div class="riel"><div id="jefe-resto"></div><div id="jefe-vida"></div></div><div class="riel fino" style="justify-self:center"><div id="jefe-temple" style="transform:scaleX(0)"></div></div></div>
 <div id="oleada"></div><div id="aviso" role="status"></div>
 <div id="estado"><div class="datos"><span id="nivel"></span><span id="vida-n"></span></div><div class="riel"><div id="vida-resto"></div><div id="vida"></div></div><div class="riel fino"><div id="aguante"></div></div></div></div>
 <section class="pantalla" id="inicio" hidden><h1 class="titular">The Last<br>Warrior 2</h1><p>Cinco oleadas en la arena. Entre una y otra eliges una mejora. Al final te espera el Campeón.</p>
-<dl><dt>W A S D</dt><dd>Moverte. Con Mayús corres</dd><dt>Clic o K</dt><dd>Tajo rápido, hasta tres seguidos. Corriendo, embestida</dd><dt>Clic derecho o L</dt><dd>Golpe fuerte, hasta tres seguidos</dd><dt>Espacio o V</dt><dd>Esquivar rodando</dd><dt>E o J</dt><dd>Guardia. Si la levantas justo a tiempo, aturdes al rival</dd><dt>Tab</dt><dd>Fijar a un rival</dd><dt>Ratón o flechas</dt><dd>Girar la cámara</dd></dl>
+<dl><dt>W A S D</dt><dd>Moverte. Con Mayús corres</dd><dt>Clic o K</dt><dd>Tajo rápido, hasta tres seguidos. Corriendo, embestida</dd><dt>Clic derecho o L</dt><dd>Golpe fuerte, hasta tres seguidos. Junto a un rival rendido, lo remata</dd><dt>F</dt><dd>Salto con caída. También con golpe fuerte mientras corres. Si lo repites, se apartan</dd><dt>Espacio o V</dt><dd>Esquivar rodando</dd><dt>E o J</dt><dd>Guardia. Púlsala justo antes de cada golpe para pararlo: el rival sigue su serie, pero acaba rindiéndose</dd><dt>Contorno rojo</dt><dd>Ese golpe no se puede parar. Esquívalo en el último momento y el rival queda abierto</dd><dt>Tab</dt><dd>Fijar a un rival</dd><dt>Ratón o flechas</dt><dd>Girar la cámara</dd></dl>
 <div class="fila"><button class="boton" id="luchar">Luchar</button><button class="otro" id="sonido"></button></div></section>
 <section class="pantalla" id="mejora" hidden><h2 class="titular">Elige una mejora</h2><div id="cartas"></div></section>
 <section class="pantalla" id="pausa" hidden><h2 class="titular">En pausa</h2><div class="fila"><button class="boton" id="sigue">Seguir</button><button class="otro" id="reinicia">Empezar de nuevo</button></div></section>

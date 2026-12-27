@@ -7,6 +7,8 @@
 - 27-12-2026: primer combate jugable en la arena con el guerrero base, sin ropa ni armaduras.
 - 27-12-2026: los movimientos debían ser más naturales y épicos. Pidió revisar el esqueleto y el repositorio conceptual-smooth-rigging.
 - 27-12-2026: repositorio público en GitHub (`dr-ojos/the-last-warrior-2`) y enlace jugable en GitHub Pages para probar con jugadores.
+- 27-12-2026: el personaje jugable y el del visor es el hombre. Su figura actual (`salida/personajes/guerrero`, con la malla de cuello a muslo) está aprobada: «estaba perfecto». Rechazó una versión más ancha y musculosa, con el torso desnudo. No cambiar su cuerpo sin que lo pida.
+- 27-12-2026: el archivo de la mujer (`salida/personajes/guerrera`) se conserva: será la base de una jugadora. No borrarlo ni sobrescribirlo.
 
 ## Heredado de SoloWarriors
 
@@ -22,7 +24,22 @@ Son preferencias que el usuario dio allí. Confírmalas si este juego toma otro 
 - Cámara en tercera persona, dibujo con tinta y luz de corte neto, atardecer.
 - Guerrero y rivales son el mismo cuerpo. Los distingue el color de la malla de entrenamiento; el Campeón es un 16 % más grande.
 - Katana, tres tajos rápidos, tres fuertes, embestida, voltereta, guardia y parada. Cinco oleadas y seis mejoras.
-- Dificultad medida con `herramientas/equilibrio.mjs`: machacar un botón no gana, esquivar bien gana unas dos de cada tres.
+- Dificultad medida con `herramientas/equilibrio.mjs`: machacar un botón no gana, esquivar bien gana unas dos de cada tres y parar bien, algo más de la mitad.
+
+## Duelo, ejecución y peso, 27-12-2026
+
+- El usuario eligió empezar por estas tres ideas de `docs/analisis-combate-videos.md`. Después pidió el golpe rojo y el salto con caída, también hechos. Quedan las losas que se rompen y la postura final: no hacerlas sin que lo pida.
+- Una parada ya no aturde ni corta la serie. Suma 1 al `temple` del rival: el recluta se rinde a las 2, el veterano a las 3 y el Campeón a las 5. Un golpe fuerte suma 0,4. Tras 4 s de calma empieza a bajar.
+- Hay que volver a pulsar para cada parada. La ventana es de 0,2 s, y de 0,03 s si se aporrea el botón. La guardia se orienta sola hacia el golpe más próximo y puede cortar la recogida de un tajo.
+- La ejecución usa clips que ya existían (`remate1` y `remate2`), así que el cuerpo del guerrero no cambia. Dura 1,3 s y nadie hiere al jugador mientras tanto.
+- El peso de cada golpe está en `PESO` (reglas.ts): segundos parado y segundos casi quieto. Chispas y estelas llevan su propio reloj para no congelarse: una estela quieta parece una losa maciza.
+
+## Golpe rojo y salto con caída, 27-12-2026
+
+- Pedidos por el usuario «sin tocar el cuerpo»: usan clips que ya existían (`Sword_Dash`, `Sword_Heavy_Combo` y `NinjaJump_Land`).
+- Golpe rojo (`rojo`): solo Veterano y Campeón, 0,9 s de aviso. No se para, no se bloquea y no se corta a golpes. Una voltereta en el último momento, o estar en el aire, deja al rival abierto 1,7 s y cuenta como una parada.
+- El aviso es rojo puro en filo y contorno, más la palabra «Esquívalo», para no depender solo del color. Sin anillos ni discos. El contorno va sin corrección de tono: con ella salía salmón.
+- Salto (`caida`): F, o golpe fuerte corriendo. Sube 2,1 m y toca a los 0,95 s. Los rivales se apartan más cuanto más se repite, y fallar corta 1 s la recuperación de aguante. Sin esos frenos, solo saltar ganaba 40 de 40 partidas.
 
 ## Esqueleto y movimiento, desde el 27-12-2026
 
@@ -37,3 +54,25 @@ Son preferencias que el usuario dio allí. Confírmalas si este juego toma otro 
 
 - Qué motor lleva el juego principal: seguir en Three.js o pasar el combate a Unreal.
 - Protagonista, mundo y si se mantienen el estilo y la cámara del primer combate.
+
+## Coliseo de pruebas, 27-12-2026
+
+- El usuario eligió una plaza central circular, desgastada y de inspiración helénica fantástica. Pidió galerías de dos y tres plantas, columnas, piedra mojada con reflejos y atardecer anime violeta, rosa y azul oscuro. Cuidar la profundidad y la luz y sombra de cada estructura.
+- Plaza del Ocaso es el entorno por defecto del combate y el visor. El modelo anterior sigue como `coliseo`. La primera versión tenía un radio jugable de 11,9 m. Se bajó la inclinación inicial de cámara y se abrió el campo visual para incluir las fachadas.
+- `sh taller.sh ocaso` genera BLEND, GLB y FBX con oclusión por vértice y comprime el GLB web sin cambiar los pivotes. `three/src/combate/ocaso.ts` añade caliza, erosión, cenefas, reflejo plano, cielo y luces de los braseros. El acabado en tiempo real se ve en `combate.html` y `plaza.html` (1 frontal, 2 aérea, O cambia la luz). El FBX requiere reproducir esos materiales y luces en Unreal.
+- Cielo y caliza propios generados con ImageGen, documentados en `docs/cielo-ocaso.md`. SoloWarriors se consultó como referencia visual y técnica.
+- El primer intervalo del reloj se limita a 0–50 ms. Tras una carga lenta podía ser negativo y hundir la cámara bajo la plaza.
+
+## Ampliación de la Plaza del Ocaso y reloj solar, 27-12-2026
+
+- El usuario pidió menos ruinas, una atmósfera más oscura y una plaza más amplia. El generador conserva el tamaño de las losas centrales, añade anillos hasta los 21 m de radio y aleja la periferia. Quedan dos templos, galerías discontinuas, seis columnas cercanas y siete braseros a 17,85 m del centro. El reloj solar de bronce roto, los acueductos y la niebla ocupan el claro hacia el ocaso.
+- `RADIO` pasa de 11,9 a 16 m en las reglas y sirve para encuadrar los remates. El primer rival entra a 10,9 m del centro para conservar el ritmo inicial. Los demás entran a 15 m. La cámara oculta los obstáculos que se interponen en la visual al acercarse al borde.
+- Esta versión empleaba `cielo/eclipse.png`. En Three.js, `ambiente.ts` gobierna los charcos, las ondas, los fragmentos, las grietas hasta el reinicio y los cambios de luz con cada oleada. `santuario.ts` anima el viento, los pendones, los braseros y el brillo del reloj en la quinta oleada. La vista libre permite entrar por `#noche` o `#arriba`.
+- Las capturas previas a la retirada del reloj están en `salida/vistas/reloj/`. Para comprobar la ampliación, `three/pruebas/plaza.test.ts` prueba el paso por el límite antiguo, el radio final y la distancia de aparición inicial.
+
+## Ruinas de la tormenta, 27-12-2026
+
+- El usuario pidió retirar el reloj, desgastar más las ruinas, reforzar sombras, niebla y profundidad y oscurecer el cielo. Se eliminaron el reloj, la aguja, el pedestal y el islote del generador de Blender y su iluminación de Three.js. La vista central queda abierta al valle. Se mantienen las cenefas del pavimento, el emblema de los pendones y el radio de combate de 16 m.
+- Los dos templos tienen derrumbes distintos, columnas partidas e inclinadas, frisos incompletos, sillares desconchados y cascotes. Las galerías han perdido vanos altos. Se recalculó la oclusión de la arquitectura y se conservaron la geometría y el sombreado por vértice del pavimento.
+- El cielo activo es `three/public/cielo/tormenta.png`, generado con ImageGen y documentado en `docs/cielo-ocaso.md`. En Three.js se combinan la sombra móvil de las nubes, la luz rasante y seis capas de niebla animada a distintas distancias fuera del centro. La última oleada mantiene la transición a noche cerrada.
+- Las vistas actuales de Three.js están en `salida/vistas/tormenta/`. El modelo GLB comprimido y el original carecen de piezas del reloj. El FBX conserva la geometría, pero los efectos de atmósfera se aplican en Three.js.

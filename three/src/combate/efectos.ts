@@ -19,7 +19,7 @@ export const COLORES: Record<string, Color3> = {
 };
 
 export class Efectos {
-  readonly grupo = new THREE.Group(); private estelas: Estela[] = []; private tiempo = { value: 0 }; private motas: Motas; private brumas: Motas;
+  readonly grupo = new THREE.Group(); private estelas: Estela[] = []; /** las chispas llevan su propio reloj: siguen volando aunque el golpe detenga la imagen */ private tiempo = { value: 0 }; private motas: Motas; private brumas: Motas;
   constructor(mapa: THREE.Texture) {
     mapa.colorSpace = THREE.NoColorSpace; mapa.flipY = false; mapa.wrapS = THREE.RepeatWrapping; mapa.generateMipmaps = false; mapa.minFilter = THREE.LinearFilter;
     const idx: number[] = []; for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
@@ -49,13 +49,13 @@ export class Efectos {
   }
   corte(l: Luchador, camino: Camino, fuerte: boolean, color: Color3) {
     const e = this.estelas.find(x => !x.viva) ?? this.estelas.reduce((a, b) => a.t > b.t ? a : b), p = e.malla.geometry.attributes.position as THREE.BufferAttribute, d = e.malla.geometry.attributes.dato as THREE.BufferAttribute;
-    const fuera = new THREE.Vector3(), v = new THREE.Vector3(), ancho = fuerte ? .84 : .62; const curva = l.ataque!.curva, t0 = cuando(curva, camino.desde); let largo = 0, total = 0; for (let i = 1; i < N; i++) total += camino.punta[i].distanceTo(camino.punta[i - 1]);
+    const fuera = new THREE.Vector3(), v = new THREE.Vector3(), remate = l.nombreAtaque?.startsWith('remate'), ancho = remate ? .4 : fuerte ? .84 : .62; const curva = l.ataque!.curva, t0 = cuando(curva, camino.desde); let largo = 0, total = 0; for (let i = 1; i < N; i++) total += camino.punta[i].distanceTo(camino.punta[i - 1]);
     for (let i = 0; i < N; i++) {
       const a = camino.mano[i], b = camino.punta[i]; fuera.subVectors(b, a).normalize(); if (i) largo += b.distanceTo(camino.punta[i - 1]); const nace = cuando(curva, camino.desde + (camino.hasta - camino.desde) * i / (N - 1)) - t0, s = largo / total, sobra = ancho * FILO / (1 - FILO);
       v.copy(b).addScaledVector(fuera, sobra); p.setXYZ(i * 2, v.x, v.y, v.z); v.copy(b).addScaledVector(fuera, -ancho); p.setXYZ(i * 2 + 1, v.x, v.y, v.z);
       const u = largo / (4 * ancho / (1 - FILO)); d.setXYZW(i * 2, u, 0, nace, s); d.setXYZW(i * 2 + 1, u, 1, nace, s);
     }
-    p.needsUpdate = d.needsUpdate = true; const u = e.malla.material.uniforms; u.vida.value = fuerte ? .62 : .44; u.tinta.value.set(color.tinta); u.cuerpo.value.set(color.cuerpo); u.luz.value.set(color.luz);
+    p.needsUpdate = d.needsUpdate = true; const u = e.malla.material.uniforms; u.vida.value = remate ? .3 : fuerte ? .62 : .44; u.tinta.value.set(color.tinta); u.cuerpo.value.set(color.cuerpo); u.luz.value.set(color.luz);
     Object.assign(e, { dueno: l, ataque: l.ataque, camino, t: 0, barre: true, viva: true }); e.malla.visible = true;
   }
   limpia() { for (const e of this.estelas) e.viva = e.malla.visible = false; }
@@ -66,10 +66,10 @@ export class Efectos {
   }
   polvo(x: number, z: number, cuanto = 5) { for (let i = 0; i < cuanto; i++) { const a = Math.random() * 6.28, v = .4 + Math.random() * 1.3; this.brumas.pon(x + Math.sin(a) * .15, .08, z + Math.cos(a) * .15, Math.sin(a) * v, .25 + Math.random() * .4, Math.cos(a) * v, .5 + Math.random() * .5, .16 + Math.random() * .22, '#b7a58c', .42); } }
   paso(dt: number, dtJuego: number, quien: (l: Luchador) => THREE.Matrix4 | undefined) {
-    this.tiempo.value += dtJuego; void dt;
+    this.tiempo.value += Math.max(dtJuego, dt * .55);
     for (const e of this.estelas) if (e.viva) {
       const l = e.dueno!, c = e.camino!; if (e.barre) { const f = quien(l); if (f) e.malla.matrix.copy(f); if (l.ataque && l.ataque === e.ataque && l.tClip < c.hasta) e.t = Math.max(e.t, l.t - cuando(e.ataque!.curva, c.desde)); else e.barre = false; }
-      if (!e.barre) e.t += dtJuego; e.malla.material.uniforms.t.value = e.t; if (e.t > e.malla.material.uniforms.vida.value + cuando(e.ataque!.curva, c.hasta) - cuando(e.ataque!.curva, c.desde)) e.viva = e.malla.visible = false;
+      if (!e.barre) e.t += Math.max(dtJuego, dt * .55);      /* se deshace en hilos aunque el golpe detenga la imagen */ e.malla.material.uniforms.t.value = e.t; if (e.t > e.malla.material.uniforms.vida.value + cuando(e.ataque!.curva, c.hasta) - cuando(e.ataque!.curva, c.desde)) e.viva = e.malla.visible = false;
     }
   }
 }

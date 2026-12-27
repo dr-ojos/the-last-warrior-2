@@ -1,6 +1,6 @@
 // Teclado, ratón y mando. Las teclas K, L, V, H e Y hacen lo mismo que en SoloWarriors.
 import type { Orden } from './reglas';
-const PULSO: Record<string, 'ligero' | 'fuerte' | 'esquivar' | 'fijar' | 'guardia'> = { KeyE: 'guardia', KeyJ: 'guardia', KeyK: 'ligero', KeyL: 'fuerte', KeyV: 'esquivar', Space: 'esquivar', Tab: 'fijar' };
+const PULSO: Record<string, 'ligero' | 'fuerte' | 'saltar' | 'esquivar' | 'fijar' | 'guardia'> = { KeyE: 'guardia', KeyJ: 'guardia', KeyK: 'ligero', KeyL: 'fuerte', KeyF: 'saltar', KeyV: 'esquivar', Space: 'esquivar', Tab: 'fijar' };
 export class Mando {
   giraX = 0; giraY = 0; activo = false; private abajo = new Set<string>(); private pulsos = new Set<string>(); private antes: boolean[] = [];
   constructor(lienzo: HTMLElement) {
@@ -15,6 +15,6 @@ export class Mando {
     const k = (...c: string[]) => c.some(x => this.abajo.has(x)) ? 1 : 0; let x = k('KeyD') - k('KeyA'), y = k('KeyW') - k('KeyS'); this.giraX += (k('ArrowLeft') - k('ArrowRight')) * dt * 2.4; this.giraY += (k('ArrowDown') - k('ArrowUp')) * dt * 1.4;
     let correr = !!k('ShiftLeft', 'ShiftRight'), guardia = !!k('KeyJ', 'KeyE'); const g = navigator.getGamepads?.().find(p => p?.connected);
     if (g && this.activo) { const m = (v: number) => Math.abs(v) < .18 ? 0 : v; x += m(g.axes[0]); y -= m(g.axes[1]); this.giraX -= m(g.axes[2]) * dt * 3; this.giraY += m(g.axes[3]) * dt * 1.8; const b = g.buttons.map(q => q.pressed), n = (i: number) => b[i] && !this.antes[i]; if (n(2) || n(5)) this.pulsos.add('ligero'); if (n(3) || n(7)) this.pulsos.add('fuerte'); if (n(0) || n(1)) this.pulsos.add('esquivar'); if (n(11)) this.pulsos.add('fijar'); correr ||= b[10] || b[6]; guardia ||= b[4]; this.antes = b; }
-    const n = Math.hypot(x, y); if (n > 1) { x /= n; y /= n; } const s = Math.sin(camara), c = Math.cos(camara), p = this.pulsos, o: Orden = { mx: s * y - c * x, mz: c * y + s * x, correr, guardia: guardia || p.has('guardia'), ligero: p.has('ligero'), fuerte: p.has('fuerte'), esquivar: p.has('esquivar'), fijar: p.has('fijar') }; p.clear(); return o;
+    const n = Math.hypot(x, y); if (n > 1) { x /= n; y /= n; } const s = Math.sin(camara), c = Math.cos(camara), p = this.pulsos, o: Orden = { mx: s * y - c * x, mz: c * y + s * x, correr, guardia: guardia || p.has('guardia'), ligero: p.has('ligero'), fuerte: p.has('fuerte'), saltar: p.has('saltar'), esquivar: p.has('esquivar'), fijar: p.has('fijar') }; p.clear(); return o;
   }
 }
