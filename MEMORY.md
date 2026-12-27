@@ -49,6 +49,7 @@ Son preferencias que el usuario dio allí. Confírmalas si este juego toma otro 
 - Dieciséis huesos de torsión con nombres del maniquí de Unreal. Three.js los recalcula en cada fotograma.
 - Cada golpe tiene una curva: carga lenta, tajo seco, remate sostenido y recogida. Los rivales avisan al menos 0,4 s.
 - Nada de fundir dos posturas: las transiciones conservan la velocidad que llevaba el cuerpo.
+- Corrección del usuario: al correr daba saltitos. Venía de los clips `Jog_Fwd_Loop` y `Sprint_Loop`: la cadera subía 26 cm y los pies volaban el 75 % del ciclo. `asienta` (cuerpo.ts) los rehace al cargar según `CARRERA`: 6,5 cm de cadera, más apoyo y entre 165 y 195 pasos por minuto. Vale para jugador y rivales. El `.glb`, el `.fbx` y el visor conservan los clips originales: en Unreal habrá que aplicar lo mismo.
 
 ## Por decidir
 

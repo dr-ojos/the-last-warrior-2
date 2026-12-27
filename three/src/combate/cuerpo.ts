@@ -1,6 +1,6 @@
 // Cómo se mueve un cuerpo. Parte de la animación que piden las reglas y le añade lo que la hace pesar:
 //   1. transiciones con inercia: el cuerpo conserva la velocidad que llevaba, en lugar de fundir una postura con otra
-//   2. zancada ajustada a la velocidad, y cadera girada hacia donde camina mientras el pecho mira al rival
+//   2. carreras sin brincos (se rehacen al cargar), zancada ajustada a la velocidad, y cadera girada hacia donde camina mientras el pecho mira al rival
 //   3. resortes para inclinarse al acelerar, cargar y soltar un tajo, y encajar los golpes
 //   4. pies clavados en el mundo, que dan un paso cuando el cuerpo se les va
 //   5. cabeza que busca al rival, y giro de muñecas, hombros y tobillos repartido en los huesos de torsión
@@ -10,7 +10,12 @@ import { giroCorto, type Luchador } from './reglas';
 
 const Q = THREE.Quaternion, V = THREE.Vector3, ARRIBA = new V(0, 1, 0), LADO = new V(1, 0, 0), FPS = 60;
 const tope = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x)), suave = (x: number, a: number, b: number) => { const t = tope((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+/** deja pasar hasta `libre` y a partir de ahí frena poco a poco, sin pasar nunca de `libre + resto` */
+const blando = (x: number, libre: number, resto: number) => x < libre ? x : libre + resto * Math.tanh((x - libre) / resto);
 const PATAS = ['l', 'r'] as const;
+/** Las carreras originales dan brincos: la cadera sube 26 cm y el cuerpo vuela tres cuartas partes del ciclo. Aquí se dice cómo debe ser cada una:
+ *  `posa`, parte del ciclo que cada pie pasa en el suelo; `alto`, altura media de la cadera, y `bota`, lo que sube y baja, en metros. */
+const CARRERA: Record<string, { posa: number; alto: number; bota: number }> = { Jog_Fwd_Loop: { posa: .32, alto: .925, bota: .060 }, Sprint_Loop: { posa: .25, alto: .915, bota: .060 } };
 
 interface Clip { n: number; dura: number; q: Float32Array; c: Float32Array; /** cada pie, ¿carga peso en este fotograma? */ apoyo: [Uint8Array, Uint8Array]; /** en ciclos: cuándo pasa el pie izquierdo bajo la cadera */ fase: number; /** metros por segundo a los que el pie apoyado se va hacia atrás */ pisa: number }
 /** Animaciones y esqueleto en reposo, comunes a todos los luchadores. */
@@ -30,7 +35,8 @@ export class Movimientos {
     for (const c of clips) {
       mez.stopAllAction(); mez.clipAction(c).reset().play(); const n = Math.round(c.duration * FPS) + 1, q = new Float32Array(n * huesos.length * 4), cad = new Float32Array(n * 3), alturas = [[], []] as number[][], sitio = [[], []] as THREE.Vector3[][];
       for (let f = 0; f < n; f++) { mez.setTime(Math.min(f / FPS, c.duration - 1e-4)); huesos.forEach((h, i) => h.quaternion.toArray(q, (f * huesos.length + i) * 4)); pel.position.toArray(cad, f * 3); cuerpo.updateMatrixWorld(true); PATAS.forEach((_, k) => { pie[k][0].getWorldPosition(a); pie[k][1].getWorldPosition(b2); alturas[k].push(Math.min(a.y - alto[k][0], b2.y - alto[k][1])); sitio[k].push(b2.clone()); }); }
-      const corre = c.name.startsWith('Jog') || c.name.startsWith('Sprint'), anda = c.name.startsWith('Walk'), apoyo = PATAS.map((_, k) => Uint8Array.from(alturas[k], (h, f) => { const v = sitio[k][Math.min(n - 1, f + 1)].distanceTo(sitio[k][Math.max(0, f - 1)]) * FPS / 2, z = sitio[k][Math.min(n - 1, f + 1)].z - sitio[k][Math.max(0, f - 1)].z; return corre ? +(h < .05 && z < 0) : anda ? +(h < .03 && z < 0) : +(h < .045 && v < 1.1); })) as [Uint8Array, Uint8Array];
+      if (CARRERA[c.name]) this.asienta(CARRERA[c.name], huesos, q, cad, n, alturas, sitio);
+      const corre = c.name.startsWith('Jog') || c.name.startsWith('Sprint'), anda = c.name.startsWith('Walk'), apoyo = PATAS.map((_, k) => Uint8Array.from(alturas[k], (h, f) => { const v = sitio[k][Math.min(n - 1, f + 1)].distanceTo(sitio[k][Math.max(0, f - 1)]) * FPS / 2, z = sitio[k][Math.min(n - 1, f + 1)].z - sitio[k][Math.max(0, f - 1)].z; return corre ? +(h < .012 && z < 0) : anda ? +(h < .03 && z < 0) : +(h < .045 && v < 1.1); })) as [Uint8Array, Uint8Array];
       let fase = 0, mejor = 9; if (corre || anda) for (let f = 1; f < n; f++) if (sitio[0][f].z < sitio[0][f - 1].z && Math.abs(sitio[0][f].z) + alturas[0][f] < mejor) { mejor = Math.abs(sitio[0][f].z) + alturas[0][f]; fase = f / (n - 1); }
       let pisa = 0, m = 0; if (corre || anda) for (const k of [0, 1]) for (let f = 1; f < n - 1; f++) if (apoyo[k][f]) { pisa += (sitio[k][f - 1].z - sitio[k][f + 1].z) * FPS / 2; m++; }
       this.clips.set(c.name, { n, dura: c.duration, q, c: cad, apoyo, fase, pisa: m ? pisa / m : 1 });
@@ -39,6 +45,37 @@ export class Movimientos {
     const parte: Record<string, [string, string, number, boolean, string]> = {};
     for (const l of PATAS) { parte['lowerarm_twist_02_' + l] = ['lowerarm_' + l, 'hand_' + l, .45, false, 'hand_' + l]; parte['lowerarm_twist_01_' + l] = ['lowerarm_' + l, 'hand_' + l, .9, false, 'hand_' + l]; parte['calf_twist_02_' + l] = ['calf_' + l, 'foot_' + l, .4, false, 'foot_' + l]; parte['calf_twist_01_' + l] = ['calf_' + l, 'foot_' + l, .85, false, 'foot_' + l]; parte['upperarm_twist_01_' + l] = ['upperarm_' + l, 'clavicle_' + l, .1, true, 'lowerarm_' + l]; parte['upperarm_twist_02_' + l] = ['upperarm_' + l, 'clavicle_' + l, .55, true, 'lowerarm_' + l]; parte['thigh_twist_01_' + l] = ['thigh_' + l, 'pelvis', .15, true, 'calf_' + l]; parte['thigh_twist_02_' + l] = ['thigh_' + l, 'pelvis', .6, true, 'calf_' + l]; }
     for (const [n, [de, ref, p, raiz, fin]] of Object.entries(parte)) { if (this.i[n] === undefined) continue; const d = this.i[de], r = this.i[ref], A = raiz ? r : d, B = raiz ? d : r, dir = this.reposoP[this.i[fin]].clone().sub(this.reposoP[d]).normalize(); this.torsion.push({ n: this.i[n], de: d, ref: r, parte: p, raiz, eje: dir.clone().applyQuaternion(this.reposo[B].clone().invert()), rel: this.reposo[A].clone().invert().multiply(this.reposo[B]).invert(), local: this.reposo[d].clone().invert().multiply(this.reposo[this.i[n]]) }); }
+  }
+  /** Rehace una carrera sin brincos. Cada pierna lleva su propio reloj, que alarga el apoyo y acorta el vuelo; la cadera sube y baja lo justo, y la rodilla se recalcula para que el pie llegue a su sitio. */
+  private asienta(como: { posa: number; alto: number; bota: number }, huesos: THREE.Bone[], q: Float32Array, cad: Float32Array, n: number, alturas: number[][], sitio: THREE.Vector3[][]) {
+    const m = n - 1, N = huesos.length, i = this.i, q0 = q.slice(), c0 = cad.slice(), raiz = huesos[i.pelvis].parent!, s = new V(), w = new Q(), vuelta = (x: number) => ((x % 1) + 1) % 1;
+    const pon = (h: number, f: number) => { const a = Math.floor(f) % m, k = f - Math.floor(f); huesos[h].quaternion.fromArray(q0, (a * N + h) * 4).slerp(w.fromArray(q0, ((a + 1) * N + h) * 4), k); };
+    const cadera = (f: number, sale: THREE.Vector3) => { const a = Math.floor(f) % m; return sale.fromArray(c0, a * 3).lerp(s.fromArray(c0, (a + 1) * 3), f - Math.floor(f)); };
+    // cuándo pisa cada pie: va hacia atrás y está cerca del suelo
+    const pisadas = PATAS.map((_, k) => { const bajo = Math.min(...alturas[k]), pisa = (f: number) => alturas[k][f % m] < bajo + .055 && sitio[k][(f + 1) % m].z < sitio[k][(f + m - 1) % m].z; let de = 0, largo = 0; for (let f = 0; f < m; f++) { let j = 0; while (j < m && pisa(f + j)) j++; if (j > largo) { largo = j; de = f; } } return { medio: (de + (largo - 1) / 2) / m, dura: largo / m }; });
+    // el paso izquierdo y el derecho, a medio ciclo exacto uno de otro
+    const dif = vuelta(pisadas[1].medio - pisadas[0].medio) - .5, medio = pisadas.map((p, k) => p.medio + (k ? -dif / 2 : dif / 2));
+    // reloj de cada pierna: a qué momento del original corresponde cada fotograma, con el cambio de ritmo suavizado
+    const relojes = pisadas.map(p => { const M = 720, lento = p.dura / como.posa, veloz = (1 - p.dura) / (1 - como.posa), r = Float64Array.from({ length: M + 1 }, (_, j) => { const d = Math.abs(j / M - .5); return veloz + (lento - veloz) * (1 - suave(d, como.posa / 2 - .03, como.posa / 2 + .07)); }); let total = 0; for (let j = 0; j < M; j++) total += (r[j] + r[j + 1]) / 2 / M; const t = new Float64Array(M + 1); for (let j = 0; j < M; j++) t[j + 1] = t[j] + (r[j] + r[j + 1]) / 2 / M / total; return (x: number) => { const y = vuelta(x + .5) * M, j = Math.min(M - 1, Math.floor(y)); return t[j] + (t[j + 1] - t[j]) * (y - j) - .5; }; });
+    const p = new V(), T = new V(), A = new V(), B = new V(), C = new V(), u = new V(), rod = new V(), g = new Q(), P = new Q(), pieQ = new Q(), nueva = new V(), orienta = (h: number, d: THREE.Quaternion) => { huesos[h].getWorldQuaternion(P).premultiply(d); huesos[h].quaternion.copy(huesos[h].parent!.getWorldQuaternion(w).invert().multiply(P)); huesos[h].updateMatrixWorld(true); };
+    for (let f = 0; f < n; f++) {
+      const x = f / m; for (let h = 0; h < N; h++) pon(h, f % m);
+      const pel = huesos[i.pelvis], piernas = PATAS.map((l, k) => {       // dónde va el pie: el original en su reloj, medido desde la cadera
+        const d = relojes[k](x - medio[k]), de = vuelta(pisadas[k].medio + d) * m; for (const h of ['pelvis', 'thigh_' + l, 'calf_' + l, 'foot_' + l, 'ball_' + l]) pon(i[h], de); cadera(de, pel.position); raiz.updateWorldMatrix(true, true);
+        pel.getWorldPosition(p); const pie = huesos[i['foot_' + l]].getWorldPosition(new V()), bola = huesos[i['ball_' + l]].getWorldPosition(new V()), fuera = Math.abs(vuelta(x - medio[k] + .5) - .5), suelo = 1 - suave(fuera, como.posa / 2 - .01, como.posa / 2 + .12);
+        return { l, pie, alto: p.y, suelo, sobra: Math.min(pie.y - this.reposoP[i['foot_' + l]].y, bola.y - this.reposoP[i['ball_' + l]].y), q: huesos[i['foot_' + l]].getWorldQuaternion(new Q()), locales: ['thigh_', 'calf_', 'ball_'].map(h => [i[h + l], huesos[i[h + l]].quaternion.clone()] as const) };
+      });
+      pon(i.pelvis, f % m); for (const c of piernas) for (const [h, r] of c.locales) huesos[h].quaternion.copy(r);
+      cadera(f % m, pel.position); raiz.updateWorldMatrix(true, true); pel.getWorldPosition(p); const y = como.alto - como.bota / 2 * Math.cos((x - medio[0]) * 4 * Math.PI); nueva.set(p.x, y, p.z); pel.position.copy(raiz.worldToLocal(nueva)); raiz.updateWorldMatrix(true, true);
+      for (const c of piernas) {
+        const [a, b, e] = ['thigh_', 'calf_', 'foot_'].map(h => i[h + c.l]); T.copy(c.pie); T.y += (y - c.alto) * (1 - c.suelo) - c.sobra * c.suelo; T.z = p.z + blando(T.z - p.z, .40, .20); huesos[a].getWorldPosition(A); huesos[b].getWorldPosition(B); huesos[e].getWorldPosition(C); pieQ.copy(c.q);
+        const l1 = A.distanceTo(B), l2 = B.distanceTo(C); u.subVectors(T, A); const d = tope(u.length(), Math.abs(l1 - l2) + .03, (l1 + l2) * blando(u.length() / (l1 + l2), .93, .055)); u.normalize(); g.setFromUnitVectors(C.sub(A).normalize(), u); rod.subVectors(B, A).applyQuaternion(g); rod.addScaledVector(s.set(0, 0, 1).applyQuaternion(w.copy(this.reposo[a]).invert()).applyQuaternion(huesos[a].getWorldQuaternion(P)).applyQuaternion(g), .12); /* con la pierna casi recta manda el frente del muslo */ rod.addScaledVector(u, -rod.dot(u)).normalize();
+        const ex = (l1 * l1 - l2 * l2 + d * d) / (2 * d), dir = u.clone().multiplyScalar(ex).addScaledVector(rod, Math.sqrt(Math.max(0, l1 * l1 - ex * ex))).normalize(); B.sub(A).applyQuaternion(g).normalize(); orienta(a, new Q().setFromUnitVectors(B, dir).multiply(g));
+        huesos[b].getWorldPosition(B); huesos[e].getWorldPosition(C); T.copy(A).addScaledVector(u, d); orienta(b, new Q().setFromUnitVectors(C.sub(B).normalize(), T.sub(B).normalize())); huesos[e].quaternion.copy(huesos[b].getWorldQuaternion(w).invert().multiply(pieQ)); huesos[e].updateMatrixWorld(true);
+      }
+      huesos.forEach((h, k) => h.quaternion.toArray(q, (f * N + k) * 4)); pel.position.toArray(cad, f * 3);
+      PATAS.forEach((l, k) => { const a = huesos[i['foot_' + l]].getWorldPosition(new V()), b = huesos[i['ball_' + l]].getWorldPosition(new V()); alturas[k][f] = Math.min(a.y - this.reposoP[i['foot_' + l]].y, b.y - this.reposoP[i['ball_' + l]].y); sitio[k][f] = b; });
+    }
   }
 }
 
@@ -92,7 +129,7 @@ export class Cuerpo {
     let apoyo: [number, number], llave = l.clip + l.serie; this.reposa += dt;
     if (camina) {
       llave = 'camina'; const v = this.rapidez += (l.v / escala - this.rapidez) * (1 - Math.exp(-14 * dt)); let d = l.rumbo === undefined || v < .1 ? 0 : giroCorto(l.rumbo - l.giro); if (Math.abs(d) > (this.atras ? 1.45 : 1.75)) { this.atras = true; d = giroCorto(d + Math.PI); } else if (v > .1) this.atras = false; this.desvio += giroCorto(d - this.desvio) * (1 - Math.exp(-9 * dt));
-      const paso = v < 1.3 ? .8 + v * .12 : v < 4.8 ? .95 + (v - 1.3) * .094 : 1.28 + (v - 4.8) * .085; this.ciclo += dt * paso * (this.atras ? -1 : 1) * suave(v, 0, .3);
+      const paso = v < 1.3 ? .8 + v * .12 : v < 4.8 ? .95 + (v - 1.3) * .134 : 1.42 + (v - 4.8) * .075; this.ciclo += dt * paso * (this.atras ? -1 : 1) * suave(v, 0, .3);
       this.lee(clips.get('Sword_Idle')!, this.reposa, true, this.meta, this.cadMeta, 1); let c = 'Walk_Loop', pisa = 0; const pone = (n: string, w: number) => { if (w > .002) { const k = clips.get(n)!; pisa += (k.pisa * k.dura - pisa) * w; this.lee(k, (this.ciclo + k.fase) * k.dura, true, this.meta, this.cadMeta, w); if (w > .5) c = n; } }; pone('Walk_Loop', suave(v, .1, .9)); pone('Jog_Fwd_Loop', suave(v, 1.7, 3.6)); pone('Sprint_Loop', suave(v, 5.2, 7)); const alerta = .85 * (1 - suave(v, 2.2, 4.2)) * suave(v, .1, .5); if (alerta > .01) this.lee(clips.get('Sword_Idle')!, this.reposa, true, this.meta, this.cadMeta, alerta, true);     // despacio se anda en guardia, no de paseo
       this.zancada = tope(v / (pisa * paso || 1), .4, 1.35); if (v < .35) apoyo = [1, 1]; else { const k = clips.get(c)!, f = Math.floor((((this.ciclo + k.fase) % 1) + 1) % 1 * (k.n - 1)); apoyo = [k.apoyo[0][f], k.apoyo[1][f]]; }
     } else { const c = clips.get(l.clip)!, f = this.lee(c, l.tClip, /_Loop$|_Idle$/.test(l.clip), this.meta, this.cadMeta, 1); apoyo = [c.apoyo[0][f], c.apoyo[1][f]]; if (l.estado === 'herido') { this.lee(clips.get('Sword_Idle')!, this.reposa, true, this.meta, this.cadMeta, .6); apoyo = [1, 1]; } this.rapidez = l.v / escala; this.desvio *= Math.exp(-9 * dt); }
@@ -130,7 +167,7 @@ export class Cuerpo {
       if (mira && firme) { this.aCuerpo(mira, v2, escala).sub(this.wp[cab]).normalize(); const pecho = v3.set(0, 0, 1).applyQuaternion(q1.copy(this.m.reposo[i.spine_03]).invert()).applyQuaternion(this.wq[i.spine_03]).normalize(), ang = pecho.angleTo(v2); w = (en === 'aturdido' ? 0 : en === 'herido' ? .25 : .85) * (1 - suave(ang, 1.5, 2.3)); if (ang > 1.15) v2.lerp(pecho, 1 - 1.15 / ang).normalize(); }
       v3.crossVectors(f, v2); const s = v3.length(), an = Math.atan2(s, f.dot(v2)) * w; if (s > 1e-5) v3.multiplyScalar(an / s); else v3.set(0, 0, 0); this.ojos.lerp(v3, 1 - Math.exp(-11 * dt)); const g = this.ojos.length(); if (g > .002) { v4.copy(this.ojos).divideScalar(g); this.gira(i.neck_01, q1.setFromAxisAngle(v4, g * .4).clone()); this.fk(); this.gira(cab, q1.setFromAxisAngle(v4, g * .6).clone()); this.fk(); } }
     // 6 · los pies
-    if (firme) this.planta(tob, bola, pieQ, bolaQ, apoyo, dt, escala, camina && corre > .35); else {
+    if (firme) this.planta(tob, bola, pieQ, bolaQ, apoyo, dt, escala, camina && corre > .35, camina && corre > 1.7); else {
       this.pies.forEach((p, k) => { const b = this.wp[i['ball_' + PATAS[k]]]; p.clavado = false; p.paso = -1; p.ex = p.ez = p.eg = 0; p.wx = l.x + (cg * b.x + sg * b.z) * escala; p.wz = l.z + (cg * b.z - sg * b.x) * escala; }); this.baja = 0; this.cambia = false;
       const hondo = Math.min(0, ...PATAS.map((p, k) => this.suela(k, this.wp[i['foot_' + p]], this.wq[i['foot_' + p]], this.wq[i['ball_' + p]]))); if (hondo < -.004) { this.mueve(iP, 0, -hondo, 0); this.fk(); }
     }
@@ -139,7 +176,7 @@ export class Cuerpo {
   private mueve(h: number, x: number, y: number, z: number) { const a = this.m.padre[h]; this.cad.add(v1.set(x, y, z).applyQuaternion(q1.copy(a < 0 ? this.m.base : this.wq[a]).invert())); }
   private aCuerpo(p: THREE.Vector3, sale: THREE.Vector3, escala: number) { return sale.copy(p).sub(this.raiz.position).applyAxisAngle(ARRIBA, -this.raiz.rotation.y).divideScalar(escala); }
 
-  private planta(tob: THREE.Vector3[], bola: THREE.Vector3[], pieQ: THREE.Quaternion[], bolaQ: THREE.Quaternion[], apoyo: [number, number], dt: number, escala: number, andando: boolean) {
+  private planta(tob: THREE.Vector3[], bola: THREE.Vector3[], pieQ: THREE.Quaternion[], bolaQ: THREE.Quaternion[], apoyo: [number, number], dt: number, escala: number, andando: boolean, corriendo: boolean) {
     const { i } = this.m, G = this.raiz.rotation.y, s = Math.sin(G), c = Math.cos(G), R = this.raiz.position, metas: THREE.Vector3[] = [];
     this.pies.forEach((p, k) => {
       const t = tob[k], b = bola[k], ax = R.x + (c * b.x + s * b.z) * escala, az = R.z + (c * b.z - s * b.x) * escala, aire = b.y - this.m.reposoP[i['ball_' + PATAS[k]]].y, otro = this.pies[1 - k]; let alza = 0;
@@ -157,7 +194,7 @@ export class Cuerpo {
     });
     this.cambia = false;
     // la cadera baja lo justo para que ninguna pierna se estire del todo
-    let falta = 0; const L = this.largo * .985; PATAS.forEach((p, k) => { const h = this.wp[i['thigh_' + p]], d = Math.hypot(h.x - metas[k].x, h.z - metas[k].z); falta = Math.max(falta, h.y - (metas[k].y + Math.sqrt(Math.max(.05, L * L - d * d)))); }); falta = Math.min(.32, falta); this.baja += (falta - this.baja) * (1 - Math.exp(-(falta > this.baja ? 26 : 9) * dt)); if (this.baja > .001) { this.mueve(i.pelvis, 0, -this.baja, 0); this.fk(); }
+    let falta = 0; const L = this.largo * .985; PATAS.forEach((p, k) => { if (corriendo && !this.pies[k].clavado) return; /* la pierna que vuela no tira de la cadera: eso daba saltitos */ const h = this.wp[i['thigh_' + p]], d = Math.hypot(h.x - metas[k].x, h.z - metas[k].z); falta = Math.max(falta, h.y - (metas[k].y + Math.sqrt(Math.max(.05, L * L - d * d)))); }); falta = Math.min(corriendo ? .012 : .32, falta); this.baja += (falta - this.baja) * (1 - Math.exp(-(falta > this.baja ? 26 : 9) * dt)); if (this.baja > .001) { this.mueve(i.pelvis, 0, -this.baja, 0); this.fk(); }
     PATAS.forEach((p, k) => {
       const a = i['thigh_' + p], b = i['calf_' + p], e = i['foot_' + p], bo = i['ball_' + p], A = this.wp[a], B = this.wp[b], C = this.wp[e], l1 = A.distanceTo(B), l2 = B.distanceTo(C), u = v1.subVectors(metas[k], A), d = tope(u.length(), Math.abs(l1 - l2) + .03, (l1 + l2) * .998); u.normalize();
       const g = q1.setFromUnitVectors(v2.subVectors(C, A).normalize(), u).clone(), rod = v3.subVectors(B, A).applyQuaternion(g); rod.addScaledVector(v5.set(0, 0, 1).applyQuaternion(q2.copy(this.m.reposo[a]).invert()).applyQuaternion(this.wq[a]).applyQuaternion(g), .06); rod.addScaledVector(u, -rod.dot(u)); /* con la pierna casi recta manda el frente del muslo */ rod.normalize(); const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), dir = v4.copy(u).multiplyScalar(x).addScaledVector(rod, h).normalize();
