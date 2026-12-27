@@ -8,6 +8,7 @@
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "optimizar": "node herramientas/optimizar.mjs",
+    "armadura": "node herramientas/armadura.mjs",
     "test": "node --test pruebas/*.test.ts"
   },
   "devDependencies": {

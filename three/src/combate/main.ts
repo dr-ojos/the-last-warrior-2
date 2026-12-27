@@ -78,7 +78,10 @@ function avanza(dt: number, orden?: Orden) {
   if (!pausado) for (const f of figuras.values()) f.destello = Math.max(0, f.destello - Math.max(0, dt - suave) * 9);      // el destello no espera a la pausa
   for (const [id, f] of figuras) if (!p.buscar(id)) { f.suelta(); figuras.delete(id); }
   if (!jugando && !pausado && p.fase === 'descanso') mundo.giro += dt * .08;
-  mundo.escena.updateMatrixWorld(); efectos.paso(pausado || p.fase === 'mejora' ? 0 : dt, jugando && p.fase !== 'mejora' ? p.tiempo - antes : pausado ? 0 : dt, l => { const f = figuras.get(l.id); return f && new THREE.Matrix4().multiplyMatrices(f.raiz.matrixWorld, f.cuerpo.marco); });
+  efectos.paso(pausado || p.fase === 'mejora' ? 0 : dt, jugando && p.fase !== 'mejora' ? p.tiempo - antes : pausado ? 0 : dt, l => { const f = figuras.get(l.id);
+    if (!f) return;
+    f.raiz.updateWorldMatrix(true, false);
+    return new THREE.Matrix4().multiplyMatrices(f.raiz.matrixWorld, f.cuerpo.marco); });
   const r = p.fijado !== undefined ? p.buscar(p.fijado) : undefined; mundo.sube = p.yo.y; if (!pausado) mundo.sigue(p.yo.x, p.yo.z, dt, r && { x: r.x, z: r.z, alto: FICHAS[r.tipo].escala }); if (!pausado) mundo.remata(p.remate && { x: p.remate.el[2] * .7 + p.yo.x * .3, z: p.remate.el[3] * .7 + p.yo.z * .3, dir: p.remate.dir }, dt); mundo.camara.updateMatrixWorld(); ui.paso(p, figuras, mundo.camara, dt); mundo.pinta();
 }
 
@@ -88,7 +91,7 @@ try {
   const previas = (['recluta', 'campeon'] as const).map(k => taller.crea(k)); previas.forEach(f => mundo.escena.add(f.raiz)); efectos.grupo.children.forEach(o => { o.visible = true; }); mundo.sigue(0, 4, 1); await mundo.pintor.compileAsync(mundo.escena, mundo.camara); mundo.pinta();
   previas[0].deshace(true); mundo.deshace(true); await mundo.pintor.compileAsync(mundo.escena, mundo.camara); mundo.pinta(); mundo.deshace(false); previas.forEach(f => f.raiz.removeFromParent()); reserva = previas; efectos.grupo.children.slice(0, 16).forEach(o => { o.visible = false; });
   $('carga').remove(); ui.pantalla('inicio'); $('luchar').focus();
-} catch (e) { $('carga').textContent = 'No se pudo cargar el combate. Genera los modelos con «sh taller.sh personaje guerrero», «sh taller.sh ocaso» y «sh taller.sh arma katana», y recarga.'; throw e; }
+} catch (e) { $('carga').textContent = 'No se pudo cargar el combate. Genera los modelos con «sh taller.sh personaje guerrero», «sh taller.sh ocaso», «sh taller.sh arma katana», «sh taller.sh armadura ronin» y «npm run armadura -- ronin», y recarga.'; throw e; }
 
 $('luchar').onclick = $('otra').onclick = empieza; $('sigue').onclick = () => pausa(false); $('reinicia').onclick = empieza;
 const pintaSonido = () => { $('sonido').textContent = sonido.callado ? 'Sonido: no' : 'Sonido: sí'; }; $('sonido').onclick = () => { sonido.alterna(); pintaSonido(); }; pintaSonido();
@@ -98,10 +101,14 @@ addEventListener('keydown', e => {
 });
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mando.activo) pausa(true); }); addEventListener('blur', () => pausa(true));
 let manual = false;
+// En pausa, conservar la última imagen. Al cambiar el tamaño se borra el lienzo.
+const repintaPausa = () => { if (pausado && !manual) mundo.pinta(); };
+addEventListener('resize', repintaPausa);
+mundo.pintor.domElement.addEventListener('webglcontextrestored', repintaPausa);
 const reloj = new THREE.Timer();
 mundo.pintor.setAnimationLoop(t => {
   // Tras compilar la escena, la marca del primer frame puede ser anterior al reloj.
   reloj.update(t);
-  if (!manual) avanza(THREE.MathUtils.clamp(reloj.getDelta(), 0, .05));
+  if (!manual && !pausado) avanza(THREE.MathUtils.clamp(reloj.getDelta(), 0, .05));
 });
 if (import.meta.env.DEV) Object.assign(window, { combate: { get p() { return p; }, get figuras() { return figuras; }, get reserva() { return reserva; }, mundo, taller, ATAQUES, estudio: async () => (await import("./estudio")).estudio((window as unknown as { combate: unknown }).combate), empieza, avanza, manual: (si: boolean) => { manual = si; } } });

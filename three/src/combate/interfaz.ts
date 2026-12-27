@@ -4,6 +4,10 @@ import type { Figura } from './figura';
 import { FICHAS, MEJORAS, OLEADAS, type Mejora, type Partida } from './reglas';
 
 const $ = (id: string) => document.getElementById(id)!;
+function texto(id: string, valor: string) {
+  const n = $(id);
+  if (n.textContent !== valor) n.textContent = valor;
+}
 const nodo = (clase: string, padre: HTMLElement, texto = '') => { const n = document.createElement('div'); n.className = clase; n.textContent = texto; padre.append(n); return n; };
 interface Barra { caja: HTMLElement; vida: HTMLElement; resto: HTMLElement; temple: HTMLElement; aviso: HTMLElement; vista: number }
 export class Interfaz {
@@ -13,7 +17,9 @@ export class Interfaz {
   paso(p: Partida, figuras: Map<number, Figura>, c: THREE.Camera, dt: number) {
     const yo = p.yo, x = yo.vida / yo.vidaMax, baja = (r: number, m: number) => r > m ? Math.max(m, r - dt * .45) : m; this.resto = baja(this.resto, x);
     $('vida').style.transform = `scaleX(${x})`; $('vida-resto').style.transform = `scaleX(${this.resto})`; $('aguante').style.transform = `scaleX(${p.aguante / p.aguanteMax})`; $('estado').classList.toggle('grave', x < .3 && x > 0); $('estado').classList.toggle('sin-aire', p.aguante <= 0);
-    $('vida-n').textContent = `${Math.ceil(yo.vida)} / ${yo.vidaMax}`; $('nivel').textContent = `Nivel ${p.nivel}`; $('oleada').textContent = p.oleada ? `Oleada ${p.oleada} de ${OLEADAS.length}` : ''; 
+    texto('vida-n', `${Math.ceil(yo.vida)} / ${yo.vidaMax}`);
+    texto('nivel', `Nivel ${p.nivel}`);
+    texto('oleada', p.oleada ? `Oleada ${p.oleada} de ${OLEADAS.length}` : '');
     const jefe = p.rivales.find(r => r.tipo === 'campeon'); $('jefe').hidden = !jefe || jefe.estado === 'muerto' && jefe.t > 2; if (jefe) { this.restoJefe = baja(this.restoJefe, jefe.vida / jefe.vidaMax); $('jefe-vida').style.transform = `scaleX(${jefe.vida / jefe.vidaMax})`; $('jefe-resto').style.transform = `scaleX(${this.restoJefe})`; }
     if (jefe) $('jefe-temple').style.transform = `scaleX(${jefe.estado === 'rendido' ? 1 - jefe.t / jefe.dura : jefe.estado === 'rematado' ? 0 : jefe.temple / FICHAS.campeon.temple})`;
     const vivas = new Set<number>(), presa = p.remate ? undefined : p.rendidoCerca();
@@ -22,7 +28,7 @@ export class Interfaz {
       if (!b) { const caja = nodo('rival', $('rivales')); nodo('mira', caja); const marco = nodo('marco', caja); b = { caja, resto: nodo('resto', marco), vida: nodo('lleno', marco), temple: nodo('lleno-temple', nodo('temple', caja)), aviso: nodo('orden', caja), vista: 1 }; this.barras.set(r.id, b); }
       b.vista = baja(b.vista, r.vida / r.vidaMax); b.vida.style.transform = `scaleX(${r.vida / r.vidaMax})`; b.resto.style.transform = `scaleX(${b.vista})`; b.caja.classList.toggle('fijado', p.fijado === r.id); b.caja.classList.toggle('aturdido', r.estado === 'aturdido'); b.caja.classList.toggle('es-jefe', r.tipo === 'campeon');
       const rendido = r.estado === 'rendido', temple = rendido ? 1 - r.t / r.dura : r.estado === 'rematado' ? 0 : r.temple / FICHAS[r.tipo].temple; b.caja.classList.toggle('rendido', rendido); b.caja.classList.toggle('con-temple', temple > .01); b.temple.style.transform = `scaleX(${temple})`; const peligro = !!r.ataque?.rojo && r.tClip < r.ataque.golpes[0].hasta; b.caja.classList.toggle('peligro', peligro); const orden = peligro ? 'Esquívalo' : !rendido ? '' : presa === r ? 'Remátalo: golpe fuerte' : 'Rendido'; if (b.aviso.textContent !== orden) b.aviso.textContent = orden;
-      f.cabeza.getWorldPosition(this.v); this.v.y += .42 * FICHAS[r.tipo].escala; this.pon(b.caja, this.v.clone(), c);
+      f.cabeza.getWorldPosition(this.v); this.v.y += .42 * FICHAS[r.tipo].escala; this.pon(b.caja, this.v, c);
     }
     for (const [id, b] of this.barras) if (!vivas.has(id)) { b.caja.remove(); this.barras.delete(id); }
     this.cifras = this.cifras.filter(k => { k.t += dt; k.p.y += dt * .7 * Math.max(0, 1 - k.t * 1.6); this.pon(k.n, k.p, c); k.n.style.opacity = String(Math.min(1, (.8 - k.t) * 4)); if (k.t > .8) k.n.remove(); return k.t <= .8; });

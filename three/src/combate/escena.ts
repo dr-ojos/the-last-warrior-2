@@ -10,6 +10,7 @@ import { Ambiente } from './ambiente';
 
 export class Escenario {
   readonly ambiente: Ambiente;
+  private readonly sol: THREE.DirectionalLight;
   readonly escena = new THREE.Scene(); readonly camara = new THREE.PerspectiveCamera(46, 1, .1, 320); readonly pintor: THREE.WebGLRenderer;
   /** metros que el guerrero está en el aire: la cámara lo acompaña a medias */ sube = 0; giro = Math.PI; alto = .105; private lejos = 5.4; private mira = new THREE.Vector3(0, 1.3, 4); private temblor = 0; private empuje = new THREE.Vector3(); private torres: ReturnType<typeof viste> = [];
   private visual = new THREE.Ray();
@@ -17,12 +18,14 @@ export class Escenario {
   private calma = matchMedia('(prefers-reduced-motion: reduce)').matches ? .2 : 1;
   constructor() {
     const p = this.pintor = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' }); p.setPixelRatio(Math.min(devicePixelRatio, 2)); p.shadowMap.enabled = true; p.toneMapping = THREE.ACESFilmicToneMapping; p.toneMappingExposure = 1.08; document.body.prepend(p.domElement);
+    // Actualizamos una sola vez antes de las dos cámaras (principal y reflejada).
+    this.escena.matrixWorldAutoUpdate = false;
     this.escena.fog = new THREE.Fog('#393752', 20, 85);
     const cieloFrio = new THREE.HemisphereLight('#98aaff', '#60445e', 1.18);
     this.escena.add(cieloFrio);
     // El encuadre de sombras abarca las tres plantas y no se desplaza con el jugador.
     const sol = new THREE.DirectionalLight('#ffac7d', 4.8);
-    sol.position.set(-8, 25, -46);
+    this.sol = sol;
     sol.target.position.set(0, 5, 0);
     sol.castShadow = true;
     sol.shadow.mapSize.set(4096, 4096);
@@ -30,6 +33,17 @@ export class Escenario {
     sol.shadow.normalBias = .028;
     sol.shadow.radius = 2.3;
     Object.assign(sol.shadow.camera, { left: -37, right: 37, top: 30, bottom: -26, near: 1, far: 102 });
+    sol.shadow.camera.updateProjectionMatrix();
+    sol.shadow.camera.layers.enable(1);
+    // PCF solo consulta la profundidad. WebGL conserva el anexo de color
+    // mínimo (R8), ahorrando 48 MiB por mapa de 4096 sin tocar el filtrado.
+    const lado = Math.min(sol.shadow.mapSize.x, p.capabilities.maxTextureSize);
+    const profundidad = new THREE.DepthTexture(lado, lado, THREE.UnsignedIntType);
+    profundidad.minFilter = profundidad.magFilter = THREE.LinearFilter;
+    profundidad.compareFunction = THREE.LessEqualCompare;
+    sol.shadow.map = new THREE.WebGLRenderTarget(lado, lado, {
+      format: THREE.RedFormat, depthTexture: profundidad, generateMipmaps: false
+    });
     const relleno = new THREE.DirectionalLight('#839fff', .85);
     relleno.position.set(8, 5, 3);
     this.escena.add(sol, sol.target, relleno);
@@ -40,7 +54,7 @@ export class Escenario {
   mide() { this.pintor.setSize(innerWidth, innerHeight); this.camara.aspect = innerWidth / innerHeight; this.camara.fov = innerWidth < innerHeight ? 62 : 54; this.camara.updateProjectionMatrix(); }
   async abre() {
     const [g, panorama, caliza] = await Promise.all([new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(coliseoUrl), cielo(this.ambiente.u), piedra()]);
-    this.torres = viste(g.scene, caliza,this.ambiente.u);
+    this.torres = viste(g.scene, caliza, this.ambiente.u, this.sol.target.position);
     this.escena.add(g.scene, panorama);
   }
   deshace(si: boolean) { for (const { m } of this.torres) { m.alphaHash = si; m.needsUpdate = true; } }
@@ -78,5 +92,9 @@ export class Escenario {
     k.position.set(a.x + c * a.lado * lejos - s * .95 + r(), .5 + r(), a.z - s * a.lado * lejos - c * .95); k.lookAt(a.x + s * .1, .92, a.z + c * .1); k.rotateZ(a.lado * .13 * this.calma);
     k.position.lerp(p, e); k.quaternion.slerp(q, e); k.fov = base - 13 * (1 - e); k.updateProjectionMatrix();
   }
-  pinta() { this.pintor.render(this.escena, this.camara); }
+  pinta() {
+    this.ambiente.actualizaMarcas(this.pintor);
+    this.escena.updateMatrixWorld();
+    this.pintor.render(this.escena, this.camara);
+  }
 }

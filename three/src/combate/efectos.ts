@@ -14,7 +14,7 @@ const RUIDO = /* glsl */`
 interface Estela { malla: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; dueno?: Luchador; ataque?: Ataque; camino?: Camino; t: number; barre: boolean; viva: boolean }
 export interface Color3 { tinta: string; cuerpo: string; luz: string }
 export const COLORES: Record<string, Color3> = {
-  guerrero: { tinta: '#0b1430', cuerpo: '#3f7dff', luz: '#dff0ff' }, recluta: { tinta: '#1c0a06', cuerpo: '#d8622a', luz: '#ffe2bd' },
+  guerrero: { tinta: '#04211f', cuerpo: '#19d3c3', luz: '#dcfffa' }, recluta: { tinta: '#1c0a06', cuerpo: '#d8622a', luz: '#ffe2bd' },
   veterano: { tinta: '#0d1512', cuerpo: '#7fae9c', luz: '#eefff6' }, campeon: { tinta: '#19030a', cuerpo: '#e0203a', luz: '#ffd9c9' }
 };
 

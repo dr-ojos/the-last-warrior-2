@@ -51,6 +51,20 @@ Son preferencias que el usuario dio allí. Confírmalas si este juego toma otro 
 - Nada de fundir dos posturas: las transiciones conservan la velocidad que llevaba el cuerpo.
 - Corrección del usuario: al correr daba saltitos. Venía de los clips `Jog_Fwd_Loop` y `Sprint_Loop`: la cadera subía 26 cm y los pies volaban el 75 % del ciclo. `asienta` (cuerpo.ts) los rehace al cargar según `CARRERA`: 6,5 cm de cadera, más apoyo y entre 165 y 195 pasos por minuto. Vale para jugador y rivales. El `.glb`, el `.fbx` y el visor conservan los clips originales: en Unreal habrá que aplicar lo mismo.
 
+## Armadura de ronin, 27-12-2026
+
+- El usuario dio una lámina (ronin con kasa, máscara y circuitos turquesa en una ciudad de neón) y pidió su armadura en Blender, exacta, profesional y ajustada al cuerpo, para usarla de plantilla de otros jugadores y personajes. Después pidió ponérsela al jugador en el combate.
+- `sh taller.sh armadura <nombre>` la genera sobre cualquier cuerpo con el esqueleto del proyecto. Lee el `.blend` del cuerpo y no lo cambia. Cada pieza es un objeto aparte. [Guía](docs/armadura-ronin.md).
+- El lado derecho sigue la lámina. Lo que la lámina no enseña (espalda, frente del pecho, brazo izquierdo) es propuesta de Claude.
+- La lleva solo el jugador; los rivales siguen con el cuerpo base y sus mallas de color. El cuerpo del guerrero no cambia: la armadura comparte su esqueleto, sus golpes y sus reglas.
+- Corrección del usuario: el sombrero parecía flotar. Va apoyado en el cráneo sobre un rodete acolchado, centrado en la cabeza e inclinado hacia atrás para que se vean los ojos.
+- Corrección del usuario: la máscara parecía un mono. Ahora es fiera, de planos duros: ceño en V, ojos rasgados de luz, nariz recta, pómulos y quijada. **Sin colmillos**, por petición suya. No volver al morro redondeado.
+- Correcciones del usuario: el sombrero seguía alto y jugando se veía toda la nuca. Ahora baja hasta cubrir la cabeza por detrás; la altura sale sola de la forma del cráneo.
+- Pidió quitar las láminas de la espalda (`--manto` las recupera) y llevar la placa de láminas en los dos hombros, ceñida al brazo. Nada que cuelgue separado del cuerpo: le parece que flota.
+- La hoja no atraviesa el sombrero: `three/src/combate/sombrero.ts` lo trata como un cono y gira la espada del jugador sobre el puño lo justo. No cambia animaciones, golpes ni rivales. En Unreal habrá que hacer lo mismo.
+- El faldón y las láminas de la cadera son tela viva en el combate, como pidió el usuario (referencia: Xiake de SoloWarriors, solo leído). `three/src/combate/falda.ts`: 140 nudos con gravedad, aire y piernas que empujan; cuesta unos 0,2 ms por cuadro. `armadura.mjs` marca esos vértices. El `.glb` y el `.fbx` conservan la tela atada a los muslos: en Unreal habrá que usar su propia simulación.
+- En el combate se dibuja con tinta y luz de corte neto. El neón va sin corrección de tono y la estela del jugador es turquesa, como su hoja.
+
 ## Por decidir
 
 - Qué motor lleva el juego principal: seguir en Three.js o pasar el combate a Unreal.
@@ -77,3 +91,10 @@ Son preferencias que el usuario dio allí. Confírmalas si este juego toma otro 
 - Los dos templos tienen derrumbes distintos, columnas partidas e inclinadas, frisos incompletos, sillares desconchados y cascotes. Las galerías han perdido vanos altos. Se recalculó la oclusión de la arquitectura y se conservaron la geometría y el sombreado por vértice del pavimento.
 - El cielo activo es `three/public/cielo/tormenta.png`, generado con ImageGen y documentado en `docs/cielo-ocaso.md`. En Three.js se combinan la sombra móvil de las nubes, la luz rasante y seis capas de niebla animada a distintas distancias fuera del centro. La última oleada mantiene la transición a noche cerrada.
 - Las vistas actuales de Three.js están en `salida/vistas/tormenta/`. El modelo GLB comprimido y el original carecen de piezas del reloj. El FBX conserva la geometría, pero los efectos de atmósfera se aplican en Three.js.
+
+## Rendimiento del combate, 27-12-2026
+
+- Se conserva la resolución del lienzo, el antialiasing, la sombra de 4096 × 4096, el reflejo de 960 × 540 en cada fotograma y las seis capas de niebla. La simulación sigue a 120 pasos por segundo.
+- Las correcciones intermedias de la animación recalculan solo las ramas necesarias. Se sigue escribiendo la pose de los 69 huesos. Las piezas de un mismo luchador comparten la textura del esqueleto cuando coinciden los huesos y sus matrices inversas. Se libera al retirar la figura.
+- La escena actualiza sus matrices una vez para ambas cámaras. La niebla interpola una tabla de ruido precalculada y las ondas caducadas se omiten. Los golpes actualizan solo la región afectada de la textura de grietas. La pausa conserva la imagen y vuelve a dibujar al redimensionar la ventana o restaurar WebGL.
+- `three/pruebas/animacion.test.ts` compara las ramas con el recálculo completo en muestras de cada clip del GLB real, incluidos los huesos y el marco de la estela. Se permiten importaciones con extensión TypeScript para que Node pueda ejecutar la prueba sin empaquetar.

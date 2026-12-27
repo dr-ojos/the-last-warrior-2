@@ -2,7 +2,8 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
-import type { Ambiente } from './ambiente';
+import { agrupaSectores, sombraDePiedra } from './sectores';
+import { posicionSolar, type Ambiente } from './ambiente';
 import { ambienteExterior, tejido, plantas, llama, lejania } from './santuario';
 
 type Datos = Ambiente['u'];
@@ -99,12 +100,13 @@ const relieve = /* glsl */`
     vec2 uv = p*.31 + (grano.gb-.5)*.026;
     return mix(texture2D(caliza,uv).rgb,texture2D(caliza,uv.yx*.45+.36).rgb,.28);
   }
+  uniform vec4 brasas[8];
   vec3 brasero(vec3 P, vec3 N) {
-    float a = floor((atan(P.x,-P.z)-.204)*1.11408460+.5)*.89759790+.204;
-    vec3 L = vec3(17.85*sin(a),1.73,-17.85*cos(a))-P;
+    int k = int(floor((atan(P.x,-P.z)-.204)*1.11408460+.5))+4;
+    vec4 fuego = brasas[clamp(k,0,7)];
+    vec3 L = fuego.xyz-P;
     float d = dot(L,L);
-    float potencia = 1.+ocaso*.17+.076*sin(10.*tiempo+a*18.)+.04*sin(22.*tiempo+a);
-    return potencia*vec3(4.9,1.38,.23)*max(0.,dot(N,normalize(L)))/(.61+d*d*.42);
+    return fuego.w*vec3(4.9,1.38,.23)*max(0.,dot(N,normalize(L)))/(.61+d*d*.42);
   }
   varying vec3 sitio;
   vec3 grano(vec2 p){
@@ -112,6 +114,16 @@ const relieve = /* glsl */`
          + texture2D(veta,p*.034).rgb*.22 + texture2D(veta,p*.131).rgb*.15;
   }
 `;
+// En caliza y pavimento, una luz fuera de alcance o detrás de la normal
+// aporta cero a ambos términos del material estándar. Evitar también PCF
+// en las caras opuestas al sol. La tinta de los personajes sí las ilumina.
+const lucesPiedra = THREE.ShaderChunk.lights_fragment_begin
+  .replace('getDirectionalLightInfo( directionalLight, directLight );', `
+    getDirectionalLightInfo( directionalLight, directLight );
+    directLight.visible = dot(geometryNormal, directLight.direction) > 0.;`)
+  .replaceAll('RE_Direct( directLight,', 'if (directLight.visible) RE_Direct( directLight,');
+const ilumina = (fragmento: string) => fragmento.replace('#include <lights_fragment_begin>', lucesPiedra);
+
 function superficie(caliza: THREE.Texture, u:Datos) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true });
   m.onBeforeCompile = s => {
@@ -121,7 +133,7 @@ function superficie(caliza: THREE.Texture, u:Datos) {
     s.vertexShader = 'varying vec3 sitio;\n' + s.vertexShader.replace('#include <begin_vertex>', `
       #include <begin_vertex>
       sitio = (modelMatrix*vec4(position,1.)).xyz;`);
-    s.fragmentShader = relieve + s.fragmentShader.replace('#include <normal_fragment_maps>', /* glsl */`
+    s.fragmentShader = relieve + ilumina(s.fragmentShader).replace('#include <normal_fragment_maps>', /* glsl */`
       vec3 N = inverseTransformDirection(normal, viewMatrix);
       vec2 p = abs(N.y)>.68 ? sitio.xz : abs(N.x)>abs(N.z) ? sitio.zy : sitio.xy;
       vec3 v = grano(p);
@@ -164,12 +176,40 @@ function superficie(caliza: THREE.Texture, u:Datos) {
   return m;
 }
 
+// El reflejo de un punto del plano y=0 conserva su altura en pantalla.
+// No sombrear las filas por encima del último punto que puede leer el agua.
+function acotaReflejo(espejo: Reflector, u: Datos) {
+  const mapa = espejo.getRenderTarget(), dibuja = espejo.onBeforeRender;
+  espejo.onBeforeRender = function (renderer, scene, camera, ...resto) {
+    const e = camera.matrixWorld.elements, p = camera.projectionMatrix.elements;
+    let alto = 1;
+    if (camera instanceof THREE.PerspectiveCamera && e[5] > .001 && e[13] > .05) {
+      // Un rayo hasta el disco de 21 m debe descender hasta las losas.
+      // Incluir el balanceo de cámara y el pequeño relieve de la cara mojada.
+      const distancia = Math.hypot(Math.hypot(e[12], e[14]) + 22, e[13] + .05);
+      const descenso = (e[13] - .05) / distancia;
+      const techo = (e[9] + Math.abs(e[1]) / p[0] - descenso) * p[5] / e[5];
+      // Distorsión de la piedra, dos muestras de desenfoque y ondas activas.
+      let margen = .06;
+      for (const o of u.ondas.value) margen += .021 * Math.abs(o.w) * Math.max(0, 1 - (u.tiempo.value - o.z));
+      alto = THREE.MathUtils.clamp(.5 + .5 * techo + margen, 0, 1);
+    }
+    mapa.scissorTest = alto < 1;
+    mapa.scissor.set(0, 0, mapa.width, Math.max(1, Math.ceil(mapa.height * alto)));
+    dibuja.call(this, renderer, scene, camera, ...resto);
+  };
+}
+
 // Reflector calcula cámara y plano de corte. Conservamos la iluminación y sombras
 // física sobre las losas, usando la imagen reflejada sólo en la cara mojada.
 function pavimento(g: THREE.BufferGeometry, caliza: THREE.Texture,u:Datos) {
   g.rotateX(Math.PI/2);
   const espejo = new Reflector(g, { textureWidth: 960, textureHeight: 540, multisample: 0 });
   espejo.rotation.x = -Math.PI/2;
+  acotaReflejo(espejo, u);
+  agrupaSectores(espejo);
+  // Resolver el reflejo antes de empezar a llenar el búfer principal con MSAA.
+  espejo.renderOrder = -1;
   espejo.receiveShadow = true;
   const { textureMatrix, tDiffuse } = (espejo.material as THREE.ShaderMaterial).uniforms;
   const m = new THREE.MeshStandardMaterial({ vertexColors: true });
@@ -181,7 +221,7 @@ function pavimento(g: THREE.BufferGeometry, caliza: THREE.Texture,u:Datos) {
         sitio = (modelMatrix * vec4(position,1.)).xyz;
         reflejo = textureMatrix * vec4(position,1.);`);
     s.fragmentShader = relieve + 'uniform sampler2D tDiffuse,humedad,marcas; uniform vec4 ondas[8]; varying vec4 reflejo;\n' +
-      s.fragmentShader.replace('#include <normal_fragment_maps>', /* glsl */`
+      ilumina(s.fragmentShader).replace('#include <normal_fragment_maps>', /* glsl */`
         vec2 p = sitio.xz;
         vec3 v = grano(p);
         vec3 cal = textura(p,v);
@@ -216,6 +256,7 @@ function pavimento(g: THREE.BufferGeometry, caliza: THREE.Texture,u:Datos) {
         if(agua>.01) {
           for(int k=0;k<8;k++) {
             vec4 o=ondas[k]; float t=tiempo-o.z;
+            if (t>=1. || o.w==0.) continue;
             vec2 delta=p-o.xy; float d=length(delta);
             float frente=d-t*1.32;
             uv+=delta/max(.01,d)*sin(frente*43.)*exp(-frente*frente*24.)*max(0.,1.-t)*.021*o.w;
@@ -244,11 +285,16 @@ function pavimento(g: THREE.BufferGeometry, caliza: THREE.Texture,u:Datos) {
   return espejo;
 }
 
-export function viste(plaza: THREE.Group, caliza: THREE.Texture, u: Datos) {
+export function viste(plaza: THREE.Group, caliza: THREE.Texture, u: Datos, objetivo: THREE.Vector3) {
   const torres: { o: THREE.Mesh; m: THREE.Material; caja: THREE.Box3 }[] = [];
   const muros = superficie(caliza,u);
   const mallas: THREE.Mesh[] = [];
   plaza.traverse(o => { if (o instanceof THREE.Mesh) mallas.push(o); });
+  const identidad = new THREE.Matrix4();
+  const fijas = mallas.filter(o => o.parent === plaza && o.matrix.equals(identidad) &&
+    /^(cella|graderio|escombros|portico|galeria|relieves|travesano)/.test(o.name));
+  for (const o of fijas) { o.material = muros; o.castShadow = true; }
+  if (fijas.length) plaza.add(sombraDePiedra(fijas, posicionSolar(0).sub(objetivo).normalize(), posicionSolar(4).sub(objetivo).normalize()));
   for (const o of mallas) {
     if (o.name === 'suelo') {
       plaza.add(pavimento(o.geometry,caliza,u));
@@ -261,8 +307,10 @@ export function viste(plaza: THREE.Group, caliza: THREE.Texture, u: Datos) {
     else if (o.name.startsWith('pendon')) tejido(o,u);
     else if (/^(hiedra|hierbas|follaje)/.test(o.name)) plantas(o,u);
     else o.material = cerca ? superficie(caliza,u) : muros;
+    if (/^(hiedra|follaje|hierbas)/.test(o.name)) agrupaSectores(o, .3);
+    else if (/^(cella|graderio|acropolis|escombros|portico|galeria|relieves)/.test(o.name)) agrupaSectores(o);
     o.receiveShadow = !exterior;
-    o.castShadow = !exterior;
+    if (!fijas.includes(o)) o.castShadow = !exterior;
     if (o.name.startsWith('brasero')) llama(o,u);
     if (cerca) {
       // Se incluye la llama, pero no el dintel alto que une dos columnas.

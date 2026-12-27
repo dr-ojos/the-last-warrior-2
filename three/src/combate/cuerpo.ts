@@ -6,7 +6,7 @@
 //   5. cabeza que busca al rival, y giro de muñecas, hombros y tobillos repartido en los huesos de torsión
 // Trabaja en el espacio del personaje: Y arriba, frente a +Z, en metros y sin la escala de cada tipo.
 import * as THREE from 'three';
-import { giroCorto, type Luchador } from './reglas';
+import { giroCorto, type Luchador } from './reglas.ts';
 
 const Q = THREE.Quaternion, V = THREE.Vector3, ARRIBA = new V(0, 1, 0), LADO = new V(1, 0, 0), FPS = 60;
 const tope = (x: number, a: number, b: number) => Math.max(a, Math.min(b, x)), suave = (x: number, a: number, b: number) => { const t = tope((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -21,6 +21,8 @@ interface Clip { n: number; dura: number; q: Float32Array; c: Float32Array; /** 
 /** Animaciones y esqueleto en reposo, comunes a todos los luchadores. */
 export class Movimientos {
   readonly nombres: string[]; readonly padre: number[]; readonly pos: THREE.Vector3[]; readonly clips = new Map<string, Clip>(); readonly base = new Q(); readonly origen = new V(); readonly reposo: THREE.Quaternion[]; readonly reposoP: THREE.Vector3[]; readonly i: Record<string, number> = {}; /** huesos de la cintura para arriba */ readonly torso: boolean[];
+  readonly activos: number[] = [];
+  readonly ramas: number[][] = [];
   readonly torsion: { n: number; de: number; ref: number; parte: number; raiz: boolean; eje: THREE.Vector3; rel: THREE.Quaternion; local: THREE.Quaternion }[] = [];
   constructor(cuerpo: THREE.Object3D, clips: THREE.AnimationClip[]) {
     let piel: THREE.SkinnedMesh | undefined; cuerpo.traverse(o => { if (o instanceof THREE.SkinnedMesh) piel ??= o; }); const huesos: THREE.Bone[] = []; cuerpo.traverse(o => { if (o instanceof THREE.Bone) huesos.push(o); });
@@ -45,6 +47,18 @@ export class Movimientos {
     const parte: Record<string, [string, string, number, boolean, string]> = {};
     for (const l of PATAS) { parte['lowerarm_twist_02_' + l] = ['lowerarm_' + l, 'hand_' + l, .45, false, 'hand_' + l]; parte['lowerarm_twist_01_' + l] = ['lowerarm_' + l, 'hand_' + l, .9, false, 'hand_' + l]; parte['calf_twist_02_' + l] = ['calf_' + l, 'foot_' + l, .4, false, 'foot_' + l]; parte['calf_twist_01_' + l] = ['calf_' + l, 'foot_' + l, .85, false, 'foot_' + l]; parte['upperarm_twist_01_' + l] = ['upperarm_' + l, 'clavicle_' + l, .1, true, 'lowerarm_' + l]; parte['upperarm_twist_02_' + l] = ['upperarm_' + l, 'clavicle_' + l, .55, true, 'lowerarm_' + l]; parte['thigh_twist_01_' + l] = ['thigh_' + l, 'pelvis', .15, true, 'calf_' + l]; parte['thigh_twist_02_' + l] = ['thigh_' + l, 'pelvis', .6, true, 'calf_' + l]; }
     for (const [n, [de, ref, p, raiz, fin]] of Object.entries(parte)) { if (this.i[n] === undefined) continue; const d = this.i[de], r = this.i[ref], A = raiz ? r : d, B = raiz ? d : r, dir = this.reposoP[this.i[fin]].clone().sub(this.reposoP[d]).normalize(); this.torsion.push({ n: this.i[n], de: d, ref: r, parte: p, raiz, eje: dir.clone().applyQuaternion(this.reposo[B].clone().invert()), rel: this.reposo[A].clone().invert().multiply(this.reposo[B]).invert(), local: this.reposo[d].clone().invert().multiply(this.reposo[this.i[n]]) }); }
+
+    // La pose final se escribe completa. Para las correcciones intermedias solo
+    // se consultan cabeza, pies, torsión y sus antecesores, en orden de jerarquía.
+    const necesarios = new Set([this.i.head, this.i.ball_l, this.i.ball_r]);
+    for (const t of this.torsion) { necesarios.add(t.de); necesarios.add(t.ref); }
+    for (const h of necesarios) if (this.padre[h] >= 0) necesarios.add(this.padre[h]);
+    for (let h = 0; h < huesos.length; h++) {
+      this.ramas.push([]);
+      if (!necesarios.has(h)) continue;
+      this.activos.push(h);
+      for (let a = h; a >= 0; a = this.padre[a]) this.ramas[a].push(h);
+    }
   }
   /** Rehace una carrera sin brincos. Cada pierna lleva su propio reloj, que alarga el apoyo y acorta el vuelo; la cadera sube y baja lo justo, y la rodilla se recalcula para que el pie llegue a su sitio. */
   private asienta(como: { posa: number; alto: number; bota: number }, huesos: THREE.Bone[], q: Float32Array, cad: Float32Array, n: number, alturas: number[][], sitio: THREE.Vector3[][]) {
@@ -111,11 +125,24 @@ export class Cuerpo {
     for (let h = 0; h < N; h++) { if (torso && !this.m.torso[h]) continue; q1.fromArray(clip.q, (i * N + h) * 4); q2.fromArray(clip.q, ((i + 1) * N + h) * 4); q1.slerp(q2, k); if (peso >= 1) a[h].copy(q1); else a[h].slerp(q1, peso); }
     if (torso) return i; v1.fromArray(clip.c, i * 3).lerp(v2.fromArray(clip.c, (i + 1) * 3), k); if (peso >= 1) cad.copy(v1); else cad.lerp(v1, peso); return i;
   }
-  private fk() { const { padre, pos, base, origen, i } = this.m; for (let h = 0; h < this.q.length; h++) { const a = padre[h], p = h === i.pelvis ? this.cad : pos[h]; if (a < 0) { this.wq[h].multiplyQuaternions(base, this.q[h]); this.wp[h].copy(p).applyQuaternion(base).add(origen); } else { this.wq[h].multiplyQuaternions(this.wq[a], this.q[h]); this.wp[h].copy(p).applyQuaternion(this.wq[a]).add(this.wp[a]); } } }
-  /** gira un hueso (y lo que cuelga de él) en el espacio del personaje; hay que llamar a fk después */
-  private gira(h: number, d: THREE.Quaternion) { const a = this.m.padre[h], P = a < 0 ? this.m.base : this.wq[a]; q3.copy(P).invert().multiply(d).multiply(P); this.q[h].premultiply(q3); }
+  private fk(rama = this.m.activos) {
+    const { padre, pos, base, origen, i } = this.m;
+    for (const h of rama) {
+      const a = padre[h], p = h === i.pelvis ? this.cad : pos[h];
+      const rotacion = a < 0 ? base : this.wq[a];
+      this.wq[h].multiplyQuaternions(rotacion, this.q[h]);
+      this.wp[h].copy(p).applyQuaternion(rotacion).add(a < 0 ? origen : this.wp[a]);
+    }
+  }
+  /** Un giro local solo cambia las posiciones de esa rama. */
+  private gira(h: number, d: THREE.Quaternion) {
+    const a = this.m.padre[h], P = a < 0 ? this.m.base : this.wq[a];
+    q3.copy(P).invert().multiply(d).multiply(P);
+    this.q[h].premultiply(q3);
+    this.fk(this.m.ramas[h]);
+  }
   /** varios huesos seguidos se reparten un giro (cabeceo, ladeo, guiñada) */
-  private reparte(huesos: string[], partes: number[], cabeceo: number, ladeo: number, guinada: number) { huesos.forEach((n, k) => { const p = partes[k]; q1.setFromAxisAngle(ARRIBA, guinada * p); q1.multiply(q2.setFromAxisAngle(LADO, cabeceo * p)); q1.multiply(q2.setFromAxisAngle(v1.set(0, 0, 1), ladeo * p)); const g = q1.clone(); this.gira(this.m.i[n], g); this.fk(); }); }
+  private reparte(huesos: string[], partes: number[], cabeceo: number, ladeo: number, guinada: number) { huesos.forEach((n, k) => { const p = partes[k]; q1.setFromAxisAngle(ARRIBA, guinada * p); q1.multiply(q2.setFromAxisAngle(LADO, cabeceo * p)); q1.multiply(q2.setFromAxisAngle(v1.set(0, 0, 1), ladeo * p)); this.gira(this.m.i[n], q1); }); }
 
   /** empujón que recibe el cuerpo; `dir` en el mundo, `fuerza` 1 es un tajo normal */
   sacude(dir: number, fuerza: number, giro = 0) { const a = dir - this.raiz.rotation.y, s = Math.sin(a), c = Math.cos(a); this.cede[0].v += c * fuerza * 15; this.cede[1].v -= s * fuerza * 13; this.cede[2].v += (giro || (Math.random() < .5 ? -1 : 1)) * fuerza * 12; this.latiga[0].v -= c * fuerza * 15; this.latiga[1].v += s * fuerza * 13; this.cadX.v += s * fuerza * 3; this.cadZ.v += c * fuerza * 3; this.hunde.v += fuerza * 1.5; }
@@ -148,7 +175,7 @@ export class Cuerpo {
     if (dt > 1e-4) { for (let k = 0; k < N; k++) { this.antes2[k].copy(this.antes[k]); this.antes[k].copy(this.q[k]); } this.cadAntes2.copy(this.cadAntes); this.cadAntes.copy(this.cad); this.dtAntes = dt; }
     this.fk(); this.pechoPuro.compose(this.wp[i.spine_03], this.wq[i.spine_03], v5.set(1, 1, 1));
     // 3 · la cadera apunta hacia donde camina y la espalda deshace el giro
-    if (Math.abs(this.desvio) > .01) { this.gira(iP, q1.setFromAxisAngle(ARRIBA, this.desvio).clone()); this.fk(); this.reparte(['spine_01', 'spine_02', 'spine_03'], [.34, .33, .33], 0, 0, -this.desvio); }
+    if (Math.abs(this.desvio) > .01) { this.gira(iP, q1.setFromAxisAngle(ARRIBA, this.desvio).clone()); this.reparte(['spine_01', 'spine_02', 'spine_03'], [.34, .33, .33], 0, 0, -this.desvio); }
     // pies de la animación, antes de que las capas muevan el cuerpo
     const G = this.raiz.rotation.y, sg = Math.sin(G), cg = Math.cos(G), corre = this.rapidez, k = camina ? this.zancada : 1, ds = Math.sin(this.desvio), dc = Math.cos(this.desvio), quieto = suave(corre, .1, .5);
     const bola = PATAS.map(p => this.wp[i['ball_' + p]].clone()), tob = PATAS.map((p, n) => { const w = this.wp[i['foot_' + p]].clone(), b = bola[n]; if (camina && quieto > 0) { const r = ((b.x - this.wp[iP].x) * ds + (b.z - this.wp[iP].z) * dc) * (k - 1) * quieto; for (const x of [w, b]) { x.x += ds * r; x.z += dc * r; } } return w; }), pieQ = PATAS.map(p => this.wq[i['foot_' + p]].clone()), bolaQ = PATAS.map(p => this.wq[i['ball_' + p]].clone());
@@ -158,14 +185,14 @@ export class Cuerpo {
     const act = firme ? 1 : 0, in_ = this.inclina.paso(act * (tope(af * .010, -.20, .22) + tope(vf * .014, -.05, .10)), dt), la = this.ladea.paso(act * tope(-al * .010, -.20, .20), dt), hu = Math.max(-.02, this.hunde.paso(act * (carga * .045 + suelta * .075 + (en === 'guardia' ? .03 : 0) + (camina ? .075 * suave(corre, .2, .8) * (1 - suave(corre, 2.2, 4)) : 0)), dt)), ti = this.tira.paso(act * (suelta * .15 - carga * .10), dt), em = this.empuja.paso(act * (suelta * .085 - carga * .05), dt);
     const c0 = this.cede[0].paso(0, dt), c1 = this.cede[1].paso(0, dt), c2 = this.cede[2].paso(0, dt), h0 = this.latiga[0].paso(0, dt), h1 = this.latiga[1].paso(0, dt), cx = this.cadX.paso(0, dt), cz = this.cadZ.paso(0, dt);
     if (firme) {
-      const aire = Math.sin(this.reposa * 1.9) * .5 + .5, peso = Math.sin(this.reposa * .73) * (1 - quieto); this.mueve(iP, cx + peso * .012, -hu - aire * .006, cz + em + (in_ * .30)); this.fk();
-      this.gira(iP, q1.setFromAxisAngle(LADO, in_ * .55 + ti * .3).multiply(q2.setFromAxisAngle(v1.set(0, 0, 1), la * .6 + peso * .012)).clone()); this.fk();
+      const aire = Math.sin(this.reposa * 1.9) * .5 + .5, peso = Math.sin(this.reposa * .73) * (1 - quieto); this.mueve(iP, cx + peso * .012, -hu - aire * .006, cz + em + (in_ * .30));
+      this.gira(iP, q1.setFromAxisAngle(LADO, in_ * .55 + ti * .3).multiply(q2.setFromAxisAngle(v1.set(0, 0, 1), la * .6 + peso * .012)).clone());
       this.reparte(['spine_01', 'spine_02', 'spine_03'], [.28, .34, .38], in_ * .45 + ti * .7 + c0 * .88 + (aire - .5) * .035, la * .4 + c1 * .88 - peso * .02, c2 * .8); this.reparte(['neck_01', 'head'], [.4, .6], h0 * .55 - in_ * .7 - ti * .6 - (aire - .5) * .03, h1 * .55 - la * .8, 0);
     } else this.reparte(['spine_02', 'head'], [.5, .5], c0 * .2, c1 * .2, 0);
     // 5 · la mirada
     { const cab = i.head, f = v1.set(0, 0, 1).applyQuaternion(q1.copy(this.m.reposo[cab]).invert()).applyQuaternion(this.wq[cab]).normalize(); let w = 0; v2.copy(f);
       if (mira && firme) { this.aCuerpo(mira, v2, escala).sub(this.wp[cab]).normalize(); const pecho = v3.set(0, 0, 1).applyQuaternion(q1.copy(this.m.reposo[i.spine_03]).invert()).applyQuaternion(this.wq[i.spine_03]).normalize(), ang = pecho.angleTo(v2); w = (en === 'aturdido' ? 0 : en === 'herido' ? .25 : .85) * (1 - suave(ang, 1.5, 2.3)); if (ang > 1.15) v2.lerp(pecho, 1 - 1.15 / ang).normalize(); }
-      v3.crossVectors(f, v2); const s = v3.length(), an = Math.atan2(s, f.dot(v2)) * w; if (s > 1e-5) v3.multiplyScalar(an / s); else v3.set(0, 0, 0); this.ojos.lerp(v3, 1 - Math.exp(-11 * dt)); const g = this.ojos.length(); if (g > .002) { v4.copy(this.ojos).divideScalar(g); this.gira(i.neck_01, q1.setFromAxisAngle(v4, g * .4).clone()); this.fk(); this.gira(cab, q1.setFromAxisAngle(v4, g * .6).clone()); this.fk(); } }
+      v3.crossVectors(f, v2); const s = v3.length(), an = Math.atan2(s, f.dot(v2)) * w; if (s > 1e-5) v3.multiplyScalar(an / s); else v3.set(0, 0, 0); this.ojos.lerp(v3, 1 - Math.exp(-11 * dt)); const g = this.ojos.length(); if (g > .002) { v4.copy(this.ojos).divideScalar(g); this.gira(i.neck_01, q1.setFromAxisAngle(v4, g * .4).clone()); this.gira(cab, q1.setFromAxisAngle(v4, g * .6).clone()); } }
     // 6 · los pies
     if (firme) this.planta(tob, bola, pieQ, bolaQ, apoyo, dt, escala, camina && corre > .35, camina && corre > 1.7); else {
       this.pies.forEach((p, k) => { const b = this.wp[i['ball_' + PATAS[k]]]; p.clavado = false; p.paso = -1; p.ex = p.ez = p.eg = 0; p.wx = l.x + (cg * b.x + sg * b.z) * escala; p.wz = l.z + (cg * b.z - sg * b.x) * escala; }); this.baja = 0; this.cambia = false;
@@ -198,9 +225,9 @@ export class Cuerpo {
     PATAS.forEach((p, k) => {
       const a = i['thigh_' + p], b = i['calf_' + p], e = i['foot_' + p], bo = i['ball_' + p], A = this.wp[a], B = this.wp[b], C = this.wp[e], l1 = A.distanceTo(B), l2 = B.distanceTo(C), u = v1.subVectors(metas[k], A), d = tope(u.length(), Math.abs(l1 - l2) + .03, (l1 + l2) * .998); u.normalize();
       const g = q1.setFromUnitVectors(v2.subVectors(C, A).normalize(), u).clone(), rod = v3.subVectors(B, A).applyQuaternion(g); rod.addScaledVector(v5.set(0, 0, 1).applyQuaternion(q2.copy(this.m.reposo[a]).invert()).applyQuaternion(this.wq[a]).applyQuaternion(g), .06); rod.addScaledVector(u, -rod.dot(u)); /* con la pierna casi recta manda el frente del muslo */ rod.normalize(); const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), dir = v4.copy(u).multiplyScalar(x).addScaledVector(rod, h).normalize();
-      const g1 = q2.setFromUnitVectors(v5.subVectors(B, A).applyQuaternion(g).normalize(), dir).multiply(g).clone(); this.gira(a, g1); this.fk(); const meta = v2.copy(A).addScaledVector(u, d); this.gira(b, q1.setFromUnitVectors(v3.subVectors(this.wp[e], this.wp[b]).normalize(), v4.subVectors(meta, this.wp[b]).normalize()).clone()); this.fk();
-      this.q[e].copy(q1.copy(this.wq[b]).invert().multiply(pieQ[k])); this.fk(); this.q[bo].copy(q1.copy(this.wq[e]).invert().multiply(bolaQ[k]));
-    }); this.fk();
+      const g1 = q2.setFromUnitVectors(v5.subVectors(B, A).applyQuaternion(g).normalize(), dir).multiply(g).clone(); this.gira(a, g1); const meta = v2.copy(A).addScaledVector(u, d); this.gira(b, q1.setFromUnitVectors(v3.subVectors(this.wp[e], this.wp[b]).normalize(), v4.subVectors(meta, this.wp[b]).normalize()).clone());
+      this.q[e].copy(q1.copy(this.wq[b]).invert().multiply(pieQ[k])); this.fk(this.m.ramas[e]); this.q[bo].copy(q1.copy(this.wq[e]).invert().multiply(bolaQ[k])); this.fk(this.m.ramas[bo]);
+    });
   }
   /** altura del punto más bajo de un pie, con el tobillo en `t` */
   private suela(k: number, t: THREE.Vector3, pie: THREE.Quaternion, bola: THREE.Quaternion) {

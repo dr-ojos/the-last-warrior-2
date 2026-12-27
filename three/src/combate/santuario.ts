@@ -132,16 +132,35 @@ export function llama(o:THREE.Mesh,u:Datos) {
       }`
   });
   const fuego=new THREE.Mesh(new THREE.PlaneGeometry(3.4,3.4),m);
-  fuego.frustumCulled=false;
+  // La llama mira a cada cámara y su centro se eleva en el vertex shader.
+  fuego.geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(0, 1.76, 0), Math.SQRT2 * 1.7);
   fuego.onBeforeRender=()=>{m.uniforms.opacidad.value=(o.material as THREE.Material).opacity;};
   o.add(fuego);
+}
+
+// La niebla interpola los mismos cuatro valores de ruido por celda en las seis
+// capas. Calculamos la retícula una vez y dejamos la interpolación a la GPU.
+function reticula() {
+  const lado = 512, datos = new Uint16Array(lado * lado);
+  const f = Math.fround, fract = (x: number) => x - Math.floor(x);
+  for (let i = 0; i < datos.length; i++) {
+    const x = fract(f((i % lado - lado / 2) * f(125.41)));
+    const y = fract(f((Math.floor(i / lado) - lado / 2) * f(387.16)));
+    const d = f(f(x * f(x + f(39.9))) + f(y * f(y + f(39.9))));
+    datos[i] = THREE.DataUtils.toHalfFloat(fract(f(f(x + d) * f(y + d))));
+  }
+  const mapa = new THREE.DataTexture(datos, lado, lado, THREE.RedFormat, THREE.HalfFloatType);
+  mapa.wrapS = mapa.wrapT = THREE.RepeatWrapping;
+  mapa.minFilter = mapa.magFilter = THREE.LinearFilter;
+  mapa.needsUpdate = true;
+  return mapa;
 }
 
 // Capas curvas en el espacio del mundo. El búfer de profundidad recorta cada
 // banco contra las columnas, entre la grada, el pórtico y el valle.
 function niebla(plaza: THREE.Group, u: Datos) {
   const material = new THREE.ShaderMaterial({
-    uniforms: u, side: THREE.BackSide, transparent: true, depthWrite: false,
+    uniforms: { ...u, reticula: { value: reticula() } }, side: THREE.BackSide, transparent: true, depthWrite: false,
     vertexShader: /* glsl */`
       varying vec3 P;
       void main(){
@@ -153,13 +172,22 @@ function niebla(plaza: THREE.Group, u: Datos) {
     fragmentShader: /* glsl */`
       varying vec3 P;
       uniform float tiempo,ocaso,viento;
-      ${ruido}
+      uniform sampler2D reticula;
+      float nube(vec2 p){
+        vec2 f=fract(p);
+        vec2 uv=(floor(p)+f*f*(3.-2.*f)+.5)/vec2(textureSize(reticula,0))+.5;
+        return textureLod(reticula,uv,0.).r;
+      }
       void main(){
         float radio=length(P.xz);
         float d=length(P-cameraPosition);
         float alFondo=smoothstep(19.,46.,radio);
         float alto=mix(4.1,11.,alFondo);
         float y=(P.y-.6*alFondo)/alto;
+        // Fuera de este intervalo la opacidad siempre es cero.
+        if(y>=1.98 || P.y<=-10. || radio<=16. || d<=2.8) {
+          gl_FragColor=vec4(0.); return;
+        }
         vec2 q=P.xz*.185 + vec2(-tiempo*.044,tiempo*.012);
         // Girar las coordenadas con la curvatura mantiene irregular el contorno.
         q+=normalize(P.xz)*y*1.94;

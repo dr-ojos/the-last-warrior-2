@@ -19,10 +19,15 @@ Desde esta carpeta:
 | `sh taller.sh ocaso` | Regenera el coliseo de pruebas actual y su GLB comprimido para el combate |
 | `sh taller.sh arena coliseo --radio 14 --columnas 12` | Regenera solo el modelo de pruebas anterior |
 | `sh taller.sh arma katana --hoja .72` | Katana |
+| `sh taller.sh armadura ronin` | Armadura de ronin con luz de neón, a medida del guerrero. También `--color ff2a3c`, `--cuerpo otro` y `--sin-hornear` para probar formas deprisa |
 | `sh taller.sh abrir salida/personajes/guerrero.blend` | Abre Blender con los complementos del proyecto |
 | `cd three && npm run optimizar -- ../salida/personajes/guerrero.glb` | Copia ligera para la web en `salida/web` |
 
 Cada personaje, arena y arma salen en `.blend`, `.glb` (Three.js) y `.fbx` (Unreal). **Repetir un nombre sobrescribe sus tres archivos.** Si retocas uno a mano, guárdalo con otro nombre.
+
+## Armadura de ronin
+
+[Guía de la armadura](docs/armadura-ronin.md): piezas, colores y cómo usarla de plantilla para otros personajes. En el visor se elige como personaje `ronin`. En el combate la lleva el jugador, en una copia ligera que se rehace con `cd three && npm run armadura -- ronin`; los rivales usan el guerrero base.
 
 ## Plaza del Ocaso
 

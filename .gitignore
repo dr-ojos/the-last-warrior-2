@@ -14,3 +14,4 @@ unreal/**/Saved/
 # llevan dentro la ruta del Mac donde se hicieron; se regeneran con taller.sh
 salida/**/*.blend
 salida/**/*.fbx
+salida/**/*_texturas/

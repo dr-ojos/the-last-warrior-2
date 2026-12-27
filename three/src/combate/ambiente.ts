@@ -40,13 +40,28 @@ const luz = [3.83,3.27,2.36,1.68,1.03];
 const mezcla = THREE.MathUtils.lerp;
 const unidad = new THREE.Vector3(1,1,1);
 
+export function posicionSolar(fase: number, posicion = new THREE.Vector3()) {
+  return posicion.set(-11 + fase*1.1, 16 - fase*1.28, -50);
+}
+
 export class Ambiente {
   readonly u = {
     tiempo: {value:0}, ocaso: {value:0}, viento: {value:1},
+    // Ocho sectores angulares (-4 a 3). El brasero de la costura tiene
+    // dos fases de parpadeo, igual que en el cálculo original por píxel.
+    brasas: { value: Array.from({length: 8}, (_, k) => {
+      const a = (k - 4) * .89759790 + .204;
+      return new THREE.Vector4(17.85 * Math.sin(a), 1.73, -17.85 * Math.cos(a), 1);
+    }) },
     humedad: {value:humedades()}, marcas: {value:huellas()},
     ondas: {value:Array.from({length:8},()=>new THREE.Vector4(0,0,-20,0))}
   };
   private turno = 0;
+  // El lienzo conserva todas las grietas para restaurar WebGL o reiniciar.
+  // Esta vista solo sirve como origen de la copia parcial, nunca se dibuja.
+  private origen = new THREE.Texture(this.u.marcas.value.image);
+  private cambio = new THREE.Box2();
+  private marcado = false;
   private transcurrido = 0;
   private pasos = new Map<number,{x:number;z:number;estado:string;golpe:boolean;pie:number}>();
   private destello = new THREE.PointLight(0xffb677,0,7,2);
@@ -62,14 +77,25 @@ export class Ambiente {
     this.restos.frustumCulled=false;
     this.restos.count=0;
     this.restos.castShadow=true;
+    // Compilar desde el principio la variante con colores por instancia.
+    this.restos.setColorAt(0,this.color);
     escena.add(this.restos,this.destello);
+  }
+  actualizaMarcas(pintor: THREE.WebGLRenderer) {
+    if (this.cambio.isEmpty()) return;
+    pintor.copyTextureToTexture(this.origen, this.u.marcas.value, this.cambio, this.cambio.min);
+    this.cambio.makeEmpty();
   }
   limpia() {
     this.u.ocaso.value=0;
     this.pasos.clear();
-    const tex=this.u.marcas.value;
-    tex.image.getContext('2d')!.clearRect(0,0,2048,2048);
-    tex.needsUpdate=true;
+    if (this.marcado) {
+      const tex=this.u.marcas.value;
+      tex.image.getContext('2d')!.clearRect(0,0,2048,2048);
+      tex.needsUpdate=true;
+      this.cambio.makeEmpty();
+      this.marcado=false;
+    }
     for (const o of this.u.ondas.value) o.w=0;
     for (const p of this.particulas) p.edad=10;
     this.restos.count=0;
@@ -82,13 +108,17 @@ export class Ambiente {
     const destino = THREE.MathUtils.clamp(oleada-1,0,4);
     const fase = u.ocaso.value += THREE.MathUtils.clamp(destino-u.ocaso.value,-dt*.26,dt*.26);
     const i=Math.min(3,Math.floor(fase)), t=fase-i;
-    this.sol.position.set(-11+fase*1.1,16-fase*1.28,-50);
+    posicionSolar(fase, this.sol.position);
     this.sol.color.copy(colores[i]).lerp(colores[i+1],t);
     this.sol.intensity=mezcla(luz[i],luz[i+1],t);
     this.ambiente.color.copy(cielo[i]).lerp(cielo[i+1],t);
     this.ambiente.intensity=.75-fase*.045;
     this.rebote.intensity=.43+fase*.062;
     u.viento.value=.75+fase*.27+Math.pow(Math.max(0,Math.sin(u.tiempo.value*.89)),4)*.69;
+    for (let k = 0; k < u.brasas.value.length; k++) {
+      const a = (k - 4) * .89759790 + .204;
+      u.brasas.value[k].w = 1 + fase*.17 + .076*Math.sin(10*this.transcurrido + a*18) + .04*Math.sin(22*this.transcurrido + a);
+    }
     this.destello.intensity*=Math.exp(-dt*11);
     let n=0;
     for (const p of this.particulas) {
@@ -155,7 +185,8 @@ export class Ambiente {
     this.salta(x,z,false,23);
     this.contacto(x,z,1.5);
     const tex = this.u.marcas.value, c=tex.image.getContext('2d')!;
-    c.save(); c.translate(1024+x*2048/42,1024+z*2048/42);
+    const cx = 1024+x*2048/42, cy = 1024+z*2048/42;
+    c.save(); c.translate(cx,cy);
     c.strokeStyle='#fff';
     for(let j=0;j<9;j++){
       c.save(); c.rotate((j+Math.random()*.61)*Math.PI*2/9);
@@ -167,6 +198,11 @@ export class Ambiente {
       }
       c.restore();
     }
-    c.restore();tex.needsUpdate=true;
+    c.restore();
+    // Siete tramos de hasta (12,6) píxeles más el grosor y el suavizado.
+    // Agrupar los impactos del mismo fotograma antes de reconstruir los mipmaps.
+    this.marcado=true;
+    this.cambio.expandByPoint(new THREE.Vector2(Math.max(0,Math.floor(cx)-98),Math.max(0,Math.floor(cy)-98)));
+    this.cambio.expandByPoint(new THREE.Vector2(Math.min(2048,Math.ceil(cx)+98),Math.min(2048,Math.ceil(cy)+98)));
   }
 }
