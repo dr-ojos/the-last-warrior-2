@@ -1,0 +1,103 @@
+// Estelas, chispas, tinta y polvo. Ningún trazo es macizo: la estela nace nítida y se rompe en hilos con la pintura de
+// public/efectos/estela-acero.jpg, 16 fotogramas de un flujo de aire simulado en Blender (blender/taller/estelas.py).
+import * as THREE from 'three';
+import type { Camino } from './figura';
+import { cuando } from './reglas';
+import type { Ataque, Luchador } from './reglas';
+
+const N = 56, FILO = .22;                                   // dónde está el filo dentro de cada fotograma, desde arriba
+const RUIDO = /* glsl */`
+  float azar(vec2 p){ p = fract(p*vec2(123.34,456.21)); p += dot(p,p+45.32); return fract(p.x*p.y); }
+  float ruido(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(azar(i),azar(i+vec2(1,0)),f.x),mix(azar(i+vec2(0,1)),azar(i+vec2(1,1)),f.x),f.y); }
+  float nube(vec2 p){ return ruido(p)*.55+ruido(p*2.1+7.)*.3+ruido(p*4.3+3.)*.15; }`;
+
+interface Estela { malla: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>; dueno?: Luchador; ataque?: Ataque; camino?: Camino; t: number; barre: boolean; viva: boolean }
+export interface Color3 { tinta: string; cuerpo: string; luz: string }
+export const COLORES: Record<string, Color3> = {
+  guerrero: { tinta: '#0b1430', cuerpo: '#3f7dff', luz: '#dff0ff' }, recluta: { tinta: '#1c0a06', cuerpo: '#d8622a', luz: '#ffe2bd' },
+  veterano: { tinta: '#0d1512', cuerpo: '#7fae9c', luz: '#eefff6' }, campeon: { tinta: '#19030a', cuerpo: '#e0203a', luz: '#ffd9c9' }
+};
+
+export class Efectos {
+  readonly grupo = new THREE.Group(); private estelas: Estela[] = []; private tiempo = { value: 0 }; private motas: Motas; private brumas: Motas;
+  constructor(mapa: THREE.Texture) {
+    mapa.colorSpace = THREE.NoColorSpace; mapa.flipY = false; mapa.wrapS = THREE.RepeatWrapping; mapa.generateMipmaps = false; mapa.minFilter = THREE.LinearFilter;
+    const idx: number[] = []; for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+    for (let k = 0; k < 16; k++) {
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(N * 6), 3).setUsage(THREE.DynamicDrawUsage)); g.setAttribute('dato', new THREE.BufferAttribute(new Float32Array(N * 8), 4).setUsage(THREE.DynamicDrawUsage)); g.setIndex(idx);
+      const m = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, side: THREE.DoubleSide, toneMapped: false,
+        uniforms: { mapa: { value: mapa }, t: { value: 0 }, vida: { value: .5 }, tinta: { value: new THREE.Color() }, cuerpo: { value: new THREE.Color() }, luz: { value: new THREE.Color() } },
+        vertexShader: /* glsl */`attribute vec4 dato; uniform float t; varying vec4 d; varying float edad;
+          void main(){ d = dato; edad = t-dato.z; vec3 p = position; p.y += max(0.,edad-.1)*.28; gl_Position = projectionMatrix*modelViewMatrix*vec4(p,1.); }`,
+        fragmentShader: /* glsl */`uniform sampler2D mapa; uniform float vida; uniform vec3 tinta,cuerpo,luz; varying vec4 d; varying float edad;
+          vec3 cuadro(float f){ return texture2D(mapa,vec2(d.x,(clamp(d.y,.01,.99)+f)/16.)).rgb; }
+          void main(){
+            if(edad < 0.) discard; float x = edad/vida; if(x > 1.) discard;
+            float f = pow(x,.8)*15., i = floor(f); vec3 q = mix(cuadro(i),cuadro(min(15.,i+1.)),f-i);
+            // los extremos se afinan comiéndose el cuerpo por dentro, no con un corte recto
+            float punta = max(.02,smoothstep(-.02,.46,d.w)*smoothstep(1.02,.66,d.w)), hondo = (d.y-${FILO})/${(1 - FILO).toFixed(2)};
+            float a = q.r*(1.-smoothstep(punta*.55,punta,hondo))*smoothstep(0.,.10,d.w)*smoothstep(1.,.94,d.w); a = smoothstep(.10+x*.45,.42+x*.35,a)*(1.-smoothstep(.62,1.,x));
+            vec3 c = mix(tinta,cuerpo,smoothstep(.12,.55,q.b)); c = mix(c,luz,smoothstep(.62,.95,q.b)*(1.-x*.7)); c += vec3(1.5,1.45,1.35)*q.g*exp(-edad*13.);
+            if(a < .01) discard; gl_FragColor = vec4(c,a*.94);
+            #include <colorspace_fragment>
+          }`
+      });
+      const malla = new THREE.Mesh(g, m); malla.frustumCulled = false; malla.visible = false; malla.matrixAutoUpdate = false; malla.renderOrder = 6; this.grupo.add(malla); this.estelas.push({ malla, t: 0, barre: false, viva: false });
+    }
+    this.motas = new Motas(420, this.tiempo, false); this.brumas = new Motas(110, this.tiempo, true); this.grupo.add(this.brumas.malla, this.motas.malla);
+  }
+  corte(l: Luchador, camino: Camino, fuerte: boolean, color: Color3) {
+    const e = this.estelas.find(x => !x.viva) ?? this.estelas.reduce((a, b) => a.t > b.t ? a : b), p = e.malla.geometry.attributes.position as THREE.BufferAttribute, d = e.malla.geometry.attributes.dato as THREE.BufferAttribute;
+    const fuera = new THREE.Vector3(), v = new THREE.Vector3(), ancho = fuerte ? .84 : .62; const curva = l.ataque!.curva, t0 = cuando(curva, camino.desde); let largo = 0, total = 0; for (let i = 1; i < N; i++) total += camino.punta[i].distanceTo(camino.punta[i - 1]);
+    for (let i = 0; i < N; i++) {
+      const a = camino.mano[i], b = camino.punta[i]; fuera.subVectors(b, a).normalize(); if (i) largo += b.distanceTo(camino.punta[i - 1]); const nace = cuando(curva, camino.desde + (camino.hasta - camino.desde) * i / (N - 1)) - t0, s = largo / total, sobra = ancho * FILO / (1 - FILO);
+      v.copy(b).addScaledVector(fuera, sobra); p.setXYZ(i * 2, v.x, v.y, v.z); v.copy(b).addScaledVector(fuera, -ancho); p.setXYZ(i * 2 + 1, v.x, v.y, v.z);
+      const u = largo / (4 * ancho / (1 - FILO)); d.setXYZW(i * 2, u, 0, nace, s); d.setXYZW(i * 2 + 1, u, 1, nace, s);
+    }
+    p.needsUpdate = d.needsUpdate = true; const u = e.malla.material.uniforms; u.vida.value = fuerte ? .62 : .44; u.tinta.value.set(color.tinta); u.cuerpo.value.set(color.cuerpo); u.luz.value.set(color.luz);
+    Object.assign(e, { dueno: l, ataque: l.ataque, camino, t: 0, barre: true, viva: true }); e.malla.visible = true;
+  }
+  limpia() { for (const e of this.estelas) e.viva = e.malla.visible = false; }
+  impacto(x: number, y: number, z: number, dir: number, fuerte: boolean, acero: boolean) {
+    const n = fuerte ? 34 : 18;
+    for (let i = 0; i < n; i++) { const a = dir + (Math.random() - .5) * (acero ? 3 : 1.5), v = 2 + Math.random() * (fuerte ? 10 : 7); this.motas.pon(x, y, z, Math.sin(a) * v, (Math.random() - .25) * v * .7, Math.cos(a) * v, .16 + Math.random() * .3, .012 + Math.random() * .016, acero || i % 3 === 0 ? '#ffd38a' : '#7d0a16', acero || i % 3 === 0 ? 1 : 0); }
+    if (!acero) for (let i = 0; i < (fuerte ? 6 : 3); i++) { const a = dir + (Math.random() - .5) * 1.2, v = 1.6 + Math.random() * 3; this.brumas.pon(x, y + (Math.random() - .5) * .25, z, Math.sin(a) * v, .3 + Math.random() * .6, Math.cos(a) * v, .22 + Math.random() * .28, .10 + Math.random() * (fuerte ? .22 : .12), '#5a0813', .8); }
+  }
+  polvo(x: number, z: number, cuanto = 5) { for (let i = 0; i < cuanto; i++) { const a = Math.random() * 6.28, v = .4 + Math.random() * 1.3; this.brumas.pon(x + Math.sin(a) * .15, .08, z + Math.cos(a) * .15, Math.sin(a) * v, .25 + Math.random() * .4, Math.cos(a) * v, .5 + Math.random() * .5, .16 + Math.random() * .22, '#b7a58c', .42); } }
+  paso(dt: number, dtJuego: number, quien: (l: Luchador) => THREE.Matrix4 | undefined) {
+    this.tiempo.value += dtJuego; void dt;
+    for (const e of this.estelas) if (e.viva) {
+      const l = e.dueno!, c = e.camino!; if (e.barre) { const f = quien(l); if (f) e.malla.matrix.copy(f); if (l.ataque && l.ataque === e.ataque && l.tClip < c.hasta) e.t = Math.max(e.t, l.t - cuando(e.ataque!.curva, c.desde)); else e.barre = false; }
+      if (!e.barre) e.t += dtJuego; e.malla.material.uniforms.t.value = e.t; if (e.t > e.malla.material.uniforms.vida.value + cuando(e.ataque!.curva, c.hasta) - cuando(e.ataque!.curva, c.desde)) e.viva = e.malla.visible = false;
+    }
+  }
+}
+
+/** Partículas que mueve la tarjeta gráfica: chispas alargadas o bruma de tinta. */
+class Motas {
+  readonly malla: THREE.Mesh; private i = 0; private sitio: THREE.InstancedBufferAttribute; private vel: THREE.InstancedBufferAttribute; private tono: THREE.InstancedBufferAttribute; private n: number; private tiempo: { value: number }; private color = new THREE.Color();
+  constructor(n: number, tiempo: { value: number }, bruma: boolean) {
+    this.n = n; this.tiempo = tiempo; const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
+    const a = (nombre: string) => { const x = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute(nombre, x); return x; }; this.sitio = a('sitio'); this.vel = a('vel'); this.tono = a('tono'); const vida = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); g.setAttribute('dura', vida); g.instanceCount = n; for (let i = 0; i < n; i++) this.sitio.setW(i, -99);
+    this.malla = new THREE.Mesh(g, new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, uniforms: { t: tiempo },
+      vertexShader: /* glsl */`attribute vec4 sitio,vel,tono; attribute float dura; uniform float t; varying vec2 p; varying vec4 c; varying float x,semilla;
+        void main(){ float e = t-sitio.w; x = e/dura; p = position.xy; c = tono; semilla = fract(sitio.x*7.3+sitio.w*3.1); gl_Position = vec4(2.,2.,2.,1.); if(x < 0. || x > 1.) return;
+          float k = ${bruma ? '3.2' : '2.6'}, r = (1.-exp(-k*e))/k; vec3 q = sitio.xyz+vel.xyz*r; q.y ${bruma ? '+= e*.12' : '-= 4.2*e*e'}; ${bruma ? '' : 'q.y = max(q.y,.02);'}
+          vec4 v = viewMatrix*vec4(q,1.);
+          ${bruma ? 'float g = vel.w*(.55+1.5*sqrt(x)); v.xy += position.xy*g;'
+          : 'vec3 w = vel.xyz*exp(-k*e); w.y -= 8.4*e; vec2 s = (viewMatrix*vec4(w,0.)).xy; float l = length(s); s = l > .01 ? s/l : vec2(1.,0.); v.xy += s*position.x*(vel.w+min(.34,l*.028))+vec2(-s.y,s.x)*position.y*vel.w*(1.-x*.6);'}
+          gl_Position = projectionMatrix*v; }`,
+      fragmentShader: /* glsl */`varying vec2 p; varying vec4 c; varying float x,semilla; ${RUIDO}
+        void main(){ ${bruma
+          ? 'float n = nube(p*1.7+semilla*40.+vec2(0.,x*1.2)), r = length(p); float a = smoothstep(.22+x*.62,.50+x*.5,n+.42-r*.62)*smoothstep(1.,.7,r)*(1.-x*x); if(a < .01) discard; gl_FragColor = vec4(c.rgb*(.75+.6*n),a*c.a);'
+          : 'float a = (1.-abs(p.x))*(1.-p.y*p.y); if(a < .12) discard; vec3 k = c.a > .5 ? mix(vec3(1.7,1.6,1.3),c.rgb*1.3,smoothstep(0.,.35,x)) : c.rgb; gl_FragColor = vec4(k,smoothstep(.1,.35,a)*(1.-x*x));'}
+          #include <colorspace_fragment>
+        }`
+    })); this.malla.frustumCulled = false; this.malla.renderOrder = bruma ? 4 : 7;
+  }
+  pon(x: number, y: number, z: number, vx: number, vy: number, vz: number, dura: number, talla: number, color: string, a: number) {
+    const i = this.i = (this.i + 1) % this.n; this.color.set(color); this.sitio.setXYZW(i, x, y, z, this.tiempo.value); this.vel.setXYZW(i, vx, vy, vz, talla); this.tono.setXYZW(i, this.color.r, this.color.g, this.color.b, a); const d = this.malla.geometry.attributes.dura as THREE.BufferAttribute; d.setX(i, dura); this.sitio.needsUpdate = this.vel.needsUpdate = this.tono.needsUpdate = d.needsUpdate = true;
+  }
+}

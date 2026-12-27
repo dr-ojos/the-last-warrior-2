@@ -1,0 +1,28 @@
+{
+  "name": "the-last-warrior-2",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "optimizar": "node herramientas/optimizar.mjs",
+    "test": "node --test pruebas/*.test.ts"
+  },
+  "devDependencies": {
+    "@gltf-transform/cli": "^4.5.1",
+    "@types/three": "^0.188.0",
+    "meshoptimizer": "^1.3.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6"
+  },
+  "dependencies": {
+    "@dimforge/rapier3d-compat": "^0.21.0",
+    "@recast-navigation/three": "^0.44.0",
+    "camera-controls": "^3.1.2",
+    "recast-navigation": "^0.44.0",
+    "three": "^0.188.0",
+    "three-mesh-bvh": "^0.10.1"
+  }
+}

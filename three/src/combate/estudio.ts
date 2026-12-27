@@ -1,0 +1,36 @@
+// Solo para desarrollo: hojas de contactos para juzgar posturas y movimientos. Se usa desde la consola: (await combate.estudio()).poses(...)
+import type { Orden } from './reglas';
+/* eslint-disable @typescript-eslint/no-explicit-any */
+export function estudio(c: any) {
+  const quieto = (): Orden => ({ mx: 0, mz: 0, correr: false, guardia: false });
+  const hoja = (cols: number, filas: number) => { document.getElementById('hoja')?.remove(); const s = document.createElement('canvas'), W = 1600, H = 1200; s.width = W; s.height = H; s.id = 'hoja'; s.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;z-index:99'; const x = s.getContext('2d')!, w = W / cols, h = H / filas; document.body.append(s);
+    return (k: number, texto: string, zoom: number) => { const g = c.mundo.pintor.domElement, r = Math.min(g.width / w, g.height / h) * zoom, sw = w * r, sh = h * r, X = k % cols * w, Y = Math.floor(k / cols) * h; x.drawImage(g, (g.width - sw) / 2, (g.height - sh) / 2, sw, sh, X, Y, w, h); x.fillStyle = '#fff'; x.font = '15px sans-serif'; x.fillText(texto, X + 6, Y + 18); }; };
+  const mira = (o: number[], a: number[]) => { const k = c.mundo.camara; k.position.set(o[0], o[1], o[2]); k.lookAt(a[0], a[1], a[2]); k.updateMatrixWorld(); c.mundo.pinta(); };
+  return {
+    /** posturas sueltas: [clip, segundo, cámara, punto al que mira] */
+    poses(lista: [string, number, number[]?, number[]?][], cols: number, zoom = .8) {
+      const pon = hoja(cols, Math.ceil(lista.length / cols)); c.manual(true); c.empieza(); for (let i = 0; i < 10; i++) c.avanza(1 / 60, quieto()); const l = c.p.yo; l.x = l.z = 0; const f = c.figuras.get(l.id);
+      lista.forEach(([clip, t, o = [0, 1.3, 4.6], a = [0, .9, 0]], k) => { f.cuerpo.olvida(); for (let i = 0; i < 3; i++) f.sigue({ ...l, clip, tClip: t, giro: 0, serie: k + 100, estado: 'esquiva', t: 0, ritmo: 0, v: 0 }, 1 / 60 + (i ? 0 : 1), false); c.mundo.escena.updateMatrixWorld(); mira(o, a); pon(k, `${clip} ${t.toFixed(2)}`, zoom); });
+    },
+    /** el juego real, cuadro a cuadro */
+    tira(cols: number, filas: number, cada: number, prepara: (c: any) => void, orden: (n: number, c: any) => Partial<Orden>, camara?: (c: any) => [number[], number[]], zoom = .8, dt = 1 / 60) {
+      const pon = hoja(cols, filas); c.manual(true); prepara(c); let n = 0; for (let k = 0; k < cols * filas; k++) { for (let i = 0; i < cada; i++) c.avanza(dt, { ...quieto(), ...orden(n++, c) }); if (camara) mira(...camara(c)); const l = c.p.yo, r = c.p.rivales[0]; pon(k, `${l.nombreAtaque ?? l.estado} ${l.tClip.toFixed(2)} / ${r?.nombreAtaque ?? r?.estado ?? ''}`, zoom); }
+    },
+    /** comprueba el movimiento en el juego real: pies que patinan o se hunden, y tirones de una articulación entre dos fotogramas */
+    mide() {
+      const una = (nombre: string, d: number, orden: (i: number) => Partial<Orden>, n: number) => {
+        c.manual(true); this.duelo(c, d); if (d > 4) Object.assign(c.p.yo, { x: 0, z: -5 }); const f = c.figuras.get(c.p.yo.id), h = (x: string) => f.raiz.getObjectByName(x), V = c.mundo.camara.position.constructor, patina: number[] = [], giros: Record<string, any[]> = {}; let hondo = 0, tiron = 0, donde = '', antes: any[] = [], fijo = [false, false];
+        for (let i = 0; i < n; i++) {
+          c.avanza(1 / 60, { ...quieto(), ...orden(i) }); f.raiz.updateMatrixWorld(true); const helado = c.p.pausa > 0, p = ['ball_l', 'ball_r'].map(x => h(x).getWorldPosition(new V()));
+          p.forEach((x, k) => { hondo = Math.min(hondo, x.y - .009); const q = f.cuerpo.pies[k], si = q.clavado && q.paso < 0; if (si && fijo[k]) patina.push(Math.hypot(x.x - antes[k].x, x.z - antes[k].z) * 60); fijo[k] = si; }); antes = p;
+          for (const x of ['thigh_l', 'calf_l', 'thigh_r', 'calf_r', 'upperarm_r', 'lowerarm_r', 'spine_02', 'pelvis', 'head']) { const q = h(x).quaternion.clone(), g = giros[x] ??= []; g.push(helado ? null : q); const [a, b] = g.slice(-3); if (g.length > 2 && a && b && !helado) { const s = Math.abs(b.angleTo(q) - a.angleTo(b)) * 57.3; if (s > tiron) { tiron = s; donde = `${x} ${i} ${c.p.yo.nombreAtaque ?? c.p.yo.estado} ${c.p.yo.tClip.toFixed(2)}`; } } }
+        }
+        patina.sort((a, b) => a - b); return `${nombre}: patina ${(patina[patina.length >> 1] ?? 0).toFixed(3)} (p95 ${(patina[Math.floor(patina.length * .95)] ?? 0).toFixed(2)}) m/s, se hunde ${(-hondo * 100).toFixed(1)} cm, tirón ${tiron.toFixed(0)}° en ${donde}`;
+      };
+      const gira = (r: number) => (i: number) => ({ mx: Math.sin(i / r), mz: Math.cos(i / r) });
+      return [una('andar', 6, () => ({ mz: .3 }), 200), una('trotar', 6, gira(60), 240), una('correr', 6, i => ({ ...gira(45)(i), correr: true }), 240), una('quieto', 6, () => ({}), 200), una('arrancar y parar', 6, i => i % 60 < 30 ? { mz: i % 120 < 60 ? 1 : -1 } : {}, 360), una('ligeros', 1.6, i => ({ ligero: i % 10 === 0 }), 240), una('fuertes', 1.6, i => ({ fuerte: i % 10 === 0 }), 300), una('guardia y voltereta', 3, i => ({ guardia: i % 120 < 40, esquivar: i % 120 === 60, mx: 1 }), 240)].join('\n');
+    },
+    /** un rival quieto delante, para mirar golpes */
+    duelo(c: any, d = 1.5, vida = 900) { c.empieza(); for (let i = 0; i < 100; i++) c.avanza(1 / 60, quieto()); const p = c.p, r = p.rivales[0]; Object.assign(p.yo, { x: 0, z: 0, giro: Math.PI / 2 }); c.mundo.giro = Math.PI * .95; c.mundo.alto = .16; for (let i = 0; i < 30; i++) { Object.assign(r, { x: d, z: 0, giro: -Math.PI / 2, espera: 99, vida, vidaMax: vida, puesto: Math.PI / 2, v: 0 }); c.avanza(1 / 60, quieto()); } }
+  };
+}

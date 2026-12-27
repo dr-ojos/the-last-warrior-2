@@ -1,0 +1,16 @@
+.DS_Store
+node_modules/
+dist/
+__pycache__/
+*.blend1
+.env*
+# se vuelve a instalar con blender/instalar-complementos.sh
+blender/perfil/
+# Unreal genera estas carpetas
+unreal/**/Binaries/
+unreal/**/DerivedDataCache/
+unreal/**/Intermediate/
+unreal/**/Saved/
+# llevan dentro la ruta del Mac donde se hicieron; se regeneran con taller.sh
+salida/**/*.blend
+salida/**/*.fbx
