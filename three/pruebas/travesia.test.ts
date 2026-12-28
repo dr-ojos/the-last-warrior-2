@@ -57,12 +57,23 @@ test('recorrido desde el inicio, duelo real, reja y transición a la arena',()=>
 test('la vista alta admite zoom limitado y desciende una sola vez al entrar', async ()=>{
   const { CamaraSenda } = await import('../src/combate/camara-senda.ts');
   const vista=new CamaraSenda();
-  assert.deepEqual(vista.paso(0,false),{peso:1,radio:24});
+  assert.deepEqual(vista.paso(0,false),{peso:1,radio:24,giro:0});
   vista.acerca(-99999);
   assert.equal(vista.paso(5,false).radio,15);
   vista.acerca(99999);
   assert.equal(vista.paso(5,false).radio,34);
-  assert.equal(vista.paso(.625,true).peso,.5);
-  assert.equal(vista.paso(.625,true).peso,0);
+  assert.equal(vista.paso(.9,true).peso,.5);
+  assert.equal(vista.paso(.9,true).peso,0);
   assert.equal(vista.paso(1,true).peso,0);
+});
+
+test('D avanza hacia el coliseo a la derecha y la llegada encuadra el centro',async ()=>{
+  const { RUMBO, CamaraSenda } = await import('../src/combate/camara-senda.ts');
+  const p=new Travesia();
+  for(let i=0;i<120*8;i++) paso(p,{mx:-Math.cos(RUMBO),mz:Math.sin(RUMBO),correr:true});
+  assert.equal(p.etapa,'duelo');
+  const camara=new CamaraSenda();
+  let direccion=RUMBO;
+  for(let i=0;i<240;i++) direccion+=camara.paso(1/120,true,-7,14).giro;
+  assert.ok(Math.abs(direccion-Math.atan2(7,-14))<1e-6);
 });

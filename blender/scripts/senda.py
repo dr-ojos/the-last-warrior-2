@@ -1,6 +1,6 @@
 """La Calzada del Abismo. Regenerar con sh taller.sh senda, sin tocar ocaso."""
 import bpy, os, json, random
-from math import cos, sin, tau, pi, ceil
+from math import cos, sin, tau, pi
 from mathutils import Vector
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -21,7 +21,6 @@ pizarra=(.118,.103,.137)
 oro=(.72,.37,.093)
 bronce=(.39,.162,.05)
 acero=(.067,.087,.124)
-verde=(.059,.109,.077)
 def tono(c,v):
     return tuple(x*v for x in c)
 mat=bpy.data.materials.new('Cantera volcánica')
@@ -98,103 +97,173 @@ def columna(x,y,z,h,r,rota=False):
         torno(x,y,z,[(h-.12,r*.91,oro),(h+.07,r,bronce),(h+.44,r*1.41,cal)])
         bloque(x,y+h+.43,z,r*3.25,.29,r*3.25,gris)
 
-# Losas trapezoidales encajadas en las curvas y las pendientes del perfil común.
+# La losa exterior, el núcleo de mampostería y la cornisa comparten el perfil
+# roto. La merma máxima se limita al margen exterior de la zona de juego.
+faros=(38,53,68,85,101,117,133,150)
+fractura=random.Random(147)
+Q=fractura.uniform
+apoyos=(*faros,*range(38,162,8),81)
+desgaste={}
+for s in (-1,1):
+    for i in range(15,163):
+        grieta=max(0,sin(i*.42+s*2.4)+.45*sin(i*.83+s))
+        desgaste[s,i]=Q(-.2,.17)+grieta*.38
+def perdida(s,z):
+    i=min(161,int(z))
+    q=desgaste[s,i]+(desgaste[s,i+1]-desgaste[s,i])*(z-i)
+    # Conservar la base de los braseros y contrafuertes.
+    apoyo=min(abs(z-v) for v in apoyos)
+    q=min(q,-.22+max(0.,apoyo-.56)*1.1)
+    return max(-.26,min(.48,q)) * min(1.,max(0.,(z-17)/16))
+
+# Losas trapezoidales. En cada orilla las fracturas atraviesan el canto,
+# con esquinas arrancadas y caras de rotura inclinadas hacia el vacío.
 for a,b in zip(perfil,perfil[1:]):
-    if a[0]<18: continue
+    if a[0]<15: continue
     for i in range(a[0],b[0]):
         x,y,w=perfil_en(i)
         n=max(4,round(w*1.44))
         cortes=[-1]+[(j+R(-.19,.19))*2/n-1 for j in range(1,n)]+[1]
         for j in range(n):
             color=tono(gris,R(.52,1.18))
+            lado=-1 if j==0 else 1 if j==n-1 else 0
+            perfil_losa=[(j,1,0),(j+1,1,0),(j+1,0,0),(j,0,0)]
+            if lado and i>=19:
+                m=.58 if i<35 else 1.
+                t=Q(.26,.74)
+                d=fractura.choice([.02,.1,.22,.35])*m
+                labio=[(1,Q(.02,.24)*m),(.88,Q(0,.04)),(t+.072,d),
+                       (t-.066,d*.51),(.12,Q(-.07,.04)),(0,Q(.01,.25)*m)]
+                if lado==1:
+                    perfil_losa=[(j,1,0)]+[(n,t,c) for t,c in labio]+[(j,0,0)]
+                else:
+                    perfil_losa=[(1,1,0),(1,0,0)]+[(0,t,c) for t,c in reversed(labio)]
             def capa(sep,h,c):
                 pts=[]
-                for k,t in [(j,1),(j+1,1),(j+1,0),(j,0)]:
+                for k,t,danio in perfil_losa:
                     z=i+t+sep*(1-2*t)
                     cx,cy,an=perfil_en(z)
                     u=cx+cortes[k]*an
-                    pts.append((u+(sep if k==j else -sep),cy+h,z))
+                    if k in (0,n):
+                        u-=lado*(perdida(lado,z)+danio*(1. if h>-.02 else .69))
+                    pts.append((u+(sep if k==j else -sep),cy+h-.28*danio,z))
                 return fila(pts,c)
-            base=capa(.003,-.26,pizarra)
-            medio=capa(.005,-.026,tono(color,.63))
+            base=capa(.003,-.31,pizarra)
+            medio=capa(.005,-.054 if lado else -.026,tono(color,.57))
             tapa=capa(R(.022,.049),R(-.005,.009),color)
             une(base,medio);une(medio,tapa);F.append(tapa)
-        x1,y1,w1=perfil_en(i+1)
-        cuerpo(fila([(x1-w1,y1-1.58,i+1),(x1+w1,y1-1.58,i+1),(x+w,y-1.58,i),(x-w,y-1.58,i)],pizarra),
-               fila([(x1-w1,y1-.06,i+1),(x1+w1,y1-.06,i+1),(x+w,y-.06,i),(x-w,y-.06,i)],tono(acero,.25)))
-        for signo in (-1,1):
-            if i<35:continue
-            for ancho,prof,h,c in [(.45,.12,.075,cal),(.072,.48,.015,bronce)]:
-                def franja(q):
-                    pts=[]
-                    for l,t in [(-1,1),(1,1),(1,0),(-1,0)]:
-                        cx,cy,an=perfil_en(i+t)
-                        pts.append((cx+signo*(an-prof)+l*ancho/2,cy+q,i+t))
-                    return fila(pts,c)
-                cuerpo(franja(-.24),franja(h))
-            if i%2==0 and R(0,1)>.36:
-                bloque(x+signo*(w-.1),y,i+.5,.52,R(.24,.73),R(.71,1.4),tono(gris,R(.57,.87)))
+        def nucleo(h,retranqueo,c):
+            pts=[]
+            for s,t in [(-1,1),(1,1),(1,0),(-1,0)]:
+                cx,cy,an=perfil_en(i+t)
+                u=an-perdida(s,i+t)-retranqueo
+                pts.append((cx+s*u,cy+h,i+t))
+            return fila(pts,c)
+        cuerpo(nucleo(-1.58,.56,pizarra),nucleo(-.078,.28,tono(acero,.25)))
     cierra('calzada')
+
+# Sillares de la orilla: las caras rotas cambian de profundidad, las hiladas
+# se desplazan entre sí y se pierden tramos completos de la moldura.
+def sillar(s,z,largo,ancho,saliente,h,alto,c):
+    giro=Q(-.12,.12)
+    inclinacion=Q(-.11,.11)
+    puntas=[(0,.16),(0,.87),(.19,1),(.81,1),(1,.77),(1,.18),(.76,0),(.21,0)]
+    forma=[(u+Q(-.07,.07),v+Q(-.075,.075),Q(-.09,.07)) for u,v in puntas]
+    def nivel(f,escala,color):
+        pts=[]
+        for u,v,r in forma:
+            a=(u-.5)*ancho*escala
+            b=(v-.5)*largo*escala
+            q=z+b+a*giro
+            x,y,w=perfil_en(q)
+            k=saliente-ancho*.5+a-b*giro
+            pts.append((x+s*(w-perdida(s,q)+k),y+h+f*alto+b*inclinacion+f*r,q))
+        return fila(pts if s>0 else pts[::-1],color)
+    base=nivel(0,.96,tono(c,.42))
+    bisel=nivel(.81,1,tono(c,.71))
+    tapa=nivel(1,Q(.71,.93),c)
+    une(base,bisel);une(bisel,tapa);F.extend([base[::-1],tapa])
+for s in (-1,1):
+    for i in range(23,162):
+        z=i+.5
+        if Q(0,1)<.87:
+            sillar(s,z,Q(.89,1.15),.74,Q(-.09,.21),-.91,Q(.54,.78),tono(gris,Q(.43,1.03)))
+        if Q(0,1)<.66:
+            sillar(s,i,Q(.76,1.23),.86,Q(-.33,.04),Q(-1.86,-1.42),.92,tono(gris,Q(.38,.81)))
+        if i<35:continue
+        roto=perdida(s,z)
+        if roto<.23 and Q(0,1)>.22:
+            sillar(s,z,Q(.68,1.14),Q(.43,.69),Q(.01,.29),-.32,Q(.39,.65),tono(cal,Q(.47,.99)))
+        if roto<.11 and min(abs(z-v) for v in apoyos)>1 and Q(0,1)<.36:
+            sillar(s,z,Q(.6,.94),.58,.12,-.15,Q(.44,.88),tono(gris,Q(.62,1.21)))
+cierra('orillas')
 # Contrafuertes, arcos de la ruta y balcones en ruinas.
 for z in range(38,162,8):
     x,y,w=perfil_en(z)
     for s in (-1,1):
-        bloque(x+s*(w-1.16),y-40,z,2.25,39,3.26,pizarra)
+        # Alternar ménsulas truncadas con pilas que se pierden en el vacío.
+        if z%16==6:
+            bloque(x+s*(w-1.16),y-122,z,2.25,121,3.26,pizarra)
+            for h in (9,21,39):
+                bloque(x+s*(w-1.16),y-h,z,2.71,.48,3.58,gris)
+        else:
+            bloque(x+s*(w-1.16),y-w-4,z,2.22,w+3,3.12,pizarra)
+            bloque(x+s*(w-1.16),y-w-4.14,z,2.45,.47,3.45,gris)
         bloque(x+s*(w-1.16),y-3,z,2.95,1.77,3.67,gris)
-        if 82<z<113 or z in (46,78,118,150): continue
-        columna(x+s*(w+.35),y-.09,z,R(1.6,9.4),R(.43,.77),True)
+        # La vista desde +X exige mantener baja toda la orilla cercana.
+        if s<0 and z in (46,70,110,118,134,158):
+            columna(x-w-.47,y-.09,z,R(2.3,6.9),R(.48,.71),True)
+        if s>0 and z in (54,126,158):
+            columna(x+w+.48,y-.09,z,1.54,.56,True)
     arco(x,y-2.9-w,z,w-.8,2.81,gris)
 cierra('pilares')
-for z in (42,81,117,149):
-    x,y,w=perfil_en(z)
-    h=7.65 if z==81 else 5.85
-    for lado in (-1,1):
-        u=x+lado*(w+.68)
-        bloque(u,y-2,z,2.14,h+2,2.86,gris)
-        for frente in (1,-1):
-            columna(u,y,z+1.56*frente,h-.71,.65)
-        for j in range(7):
-            bloque(u,y+j*h/7,z,2.42,.13,2.95,tono(cal,.72))
-        bloque(u,y+h,z,2.94,.48,3.58,cal)
-        if z==81:
-            columna(u,y+h+.42,z,5.48,.77,True)
-    arco(x,y+h,z,w,2.14,cal,z==117)
-    if z!=117:
-        for k in range(19):
-            a,b=k*pi/19,(k+1)*pi/19
-            def p(t,r):return (x+r*cos(t),y+h+r*sin(t))
-            relieve([p(a,w-.1),p(a,w+.03),p(b,w+.03),p(b,w-.1)],z,2.49,oro)
-        for s in (-1,1):
-            bloque(x+s*(w+.62),y+h+.48,z,2.28,.54,2.97,bronce)
-        relieve([(x-.56,y+h+w+.43),(x,y+h+w-.84),(x+.56,y+h+w+.43),(x,y+h+w+2.01)],z,2.59,oro)
-    cierra('umbral')
-# Reja de bronce que se levanta al caer el centinela.
+# Un único umbral quebrado. Solo se conserva en pie el montante lejano.
+x,y,w=perfil_en(81)
+u=x-w-.67
+bloque(u,-2,81,2.3,9.65,2.86,gris)
+for frente in (1,-1):
+    columna(u,0,81+1.56*frente,6.94,.65)
+for j in range(7):
+    bloque(u,j*1.09,81,2.42,.13,2.95,tono(cal,.72))
+bloque(u,7.65,81,2.94,.48,3.58,cal)
+columna(u,8.07,81,4.4,.75,True)
+for k in range(5):
+    a,b=pi-k*pi/21,pi-(k+1)*pi/21
+    def punto(t,r):return (x+r*cos(t),7.65+r*sin(t))
+    relieve([punto(b,w),punto(b,w+.72),punto(a,w+.72),punto(a,w)],81,2.14,cal)
+    relieve([punto(b,w-.09),punto(b,w+.04),punto(a,w+.04),punto(a,w-.09)],81,2.44,oro)
+columna(x+w+.48,0,81,1.65,.69,True)
+cierra('umbral')
+# Púas de bronce que se hunden en la ranura al vencer al centinela.
+bloque(x,-.055,81,8.67,.082,.53,acero)
+cierra('ranura')
 for j in range(-8,9):
-    x=-24+j*.522
-    h=7.67+(4.35**2-(j*.522)**2)**.5
-    torno(x,0,81,[(0,.02,oro),(.53,.145,oro),(.76,.095,bronce),(h+.14,.094,acero)],8)
-for y in (1.35,5.1,7.32):
-    bloque(-24,y,81,9.06,.17,.28,bronce)
+    u=-24+j*.522
+    h=1.86+1.08*(1-abs(j)/8)
+    torno(u,0,81,[(-.26,.104,acero),(h-.64,.115,bronce),(h-.58,.165,oro),(h,.008,oro)],8)
+for y in (.23,1.21):
+    bloque(-24,y,81,9.06,.15,.28,bronce)
 for j in range(2):
-    q=1.81-j*.31
+    q=1.09-j*.31
     for a in range(4):
-        def punta(t,d):return -24+cos(t*pi/2)*d,3.3+sin(t*pi/2)*d
+        def punta(t,d):return -24+cos(t*pi/2)*d,1.42+sin(t*pi/2)*d
         relieve([punta(a,q-.13),punta(a,q),punta(a+1,q),punta(a+1,q-.13)],81.22,.22,oro)
 cierra('rastrillo')
 # Faros de piedra y cobre. La llama se añade en Three.js.
-for z in (38,51,67,85,95,108,121,131,145,157):
+for z in faros:
     x,y,w=perfil_en(z)
     for s in (-1,1):
         u=x+s*(w-.18)
         torno(u,y,z,[(-.6,.7,pizarra),(.19,.67,gris),(.28,.61,oro),(.38,.46,bronce),
-          (.98,.31,acero),(1.07,.48,oro),(1.19,.6,bronce),(1.37,.72,oro),(1.39,.64,acero)],10)
+          (.98,.31,acero),(1.07,.48,oro),(1.19,.6,bronce),(1.31,.69,bronce),(1.335,.735,oro),
+          (1.415,.735,oro),(1.44,.656,bronce),(1.407,.594,acero),(1.32,.548,acero)],24)
         cierra('faro',centro=(u,y,z))
 # Valles y agujas de basalto, con terrazas y santuarios lejanos.
 def risco(x,z,r,h):
     n=rng.randint(7,12)
     forma=[R(.72,1.13) for _ in range(n)]
     a=None
-    for y,k,t in [(-56,1.48,.62),(-18,1.1,.72),(h-3,.93,.67),(h,.77,.91)]:
+    for y,k,t in [(-139,1.36,.62),(-26,1.05,.72),(h-3,.93,.67),(h,.77,.91)]:
         pts=[]
         for i,q in enumerate(forma):
             b=i*tau/n
@@ -210,7 +279,7 @@ for i in range(39):
     risco(x,z,5.5,-.22)
     for j in range(3):
         risco(1.13*x+R(-1,1),1.13*z+R(-1,1),R(1.32,4.21),R(-4.4,-1.2))
-for z in [45,96,155]:
+for z in [96,155]:
     x,y,w=perfil_en(z)
     risco(x,z,w*1.43,y-1.03)
     for j in range(16):
@@ -219,7 +288,7 @@ for z in [45,96,155]:
 for lado in (-1,1):
     for k in range(25):
         z=R(32,192)
-        x=perfil_en(min(z,162))[0]+lado*R(28,86)
+        x=perfil_en(min(z,162))[0]+lado*R(110,139)
         r=R(3,13)
         h=R(-6,29)
         risco(x,z,r,h)
@@ -252,9 +321,9 @@ for x,z,h,angulo in [(-43,115,27,.27),(1,103,34,-.29),(-33,53,22,.32),(12,60,18,
             espada([(-a,y),(0,y-a*1.34),(a,y),(0,y+a*1.34)],2.89+.21*k,c)
     cierra('espada')
 # Pendones hendidos y ceñidos a un asta lateral.
-for z in (42,81,117,149):
+for z in (81,):
     x,y,w=perfil_en(z)
-    for s in (-1,1):
+    for s in (-1,):
         a=x+s*(w+2.85)
         t=y+(10.42 if z==81 else 7.03)
         bloque(a,t,z,4.69,.18,.22,oro)
@@ -271,44 +340,101 @@ for z in (42,81,117,149):
                     F.append((b-18,b-1,b,b-17))
         o=cierra('pendon')
         o.data.uv_layers.new(name='Tela').data.foreach_set('uv',[q for l in o.data.loops for q in uv[l.vertex_index]])
-# Arces, matas de espigas y raíces en las islas.
-def rama(p,v,r,k):
-    q=p+v
-    a=v.orthogonal().normalized()
-    b=v.normalized().cross(a)
-    def seccion(u,w):
-        return fila([tuple(u+w*(a*cos(i*tau/7)+b*sin(i*tau/7))) for i in range(7)],(.075,.036,.052))
-    une(seccion(p,r),seccion(q,r*.67))
-    if k:
-        for i in range(3):
-            rama(q,v*.56+Vector((R(-1.33,1.33),R(-.81,.63),R(-1.22,1.22)))*(.55+k*.47),r*.57,k-1)
-    else:
-        for _ in range(38):
-            x,y,z=q+Vector((R(-1.01,1.01),R(-.46,.46),R(-.97,.97)))
-            a=R(0,tau)
-            r=R(.12,.41)
-            pts=[]
-            for t in range(10):
-                u=t*tau/10
-                d=r*(.42 if t%2 else 1)
-                pts.append((x+d*cos(u),y+d*sin(u+a),z+d*sin(u)))
-            F.append(fila(pts,tono(rng.choice([(.65,.021,.027),(.97,.092,.014),(.34,.009,.028)]),R(.3,.96))))
-for z,s in [(44,1),(49,-1),(92,-1),(104,1),(145,-1),(154,1)]:
-    x,y,w=perfil_en(z)
-    rama(Vector((x+s*(w+.52),y-1.82,z)),Vector((s*1.65,7.54,-1.44)),.72,3)
-    cierra('arce')
-for j in range(295):
-    z=R(36,161)
-    x,y,w=perfil_en(z)
-    x+=rng.choice([-1,1])*(w-R(.18,.56))
-    for i in range(13):
-        u=x+R(-.32,.32)
-        v=z+R(-.46,.46)
-        F.append(fila([(u-.04,y-.05,v),(u+.04,y-.05,v),(u+R(-.32,.32),y+R(.13,.71),v+.16)],tono(verde,R(.51,2.61))))
-cierra('hierba')
+# Desprendimientos y fragmentos acumulados en los recodos, fuera del paso.
+for _ in range(82):
+    z=R(37,160)
+    s=rng.choice([-1,1])
+    for _ in range(rng.randint(4,14)):
+        v=z+R(-1.16,1.16)
+        x,y,w=perfil_en(v)
+        d=R(.02,.137)
+        u=x+s*(w-max(.07,perdida(s,v))-R(.15,.94))
+        torno(u,y,v,[(-.047,d,pizarra),(d*R(.29,.88),d*.69,tono(gris,R(.62,1.38)))],5,.23,.038)
+cierra('cascotes')
+# La vía que se hundió bajo la calzada. Se modela a lo largo de X y se gira
+# al fondo del desfiladero. Las pilas atraviesan el último banco de niebla.
+def viaducto(x,z,cota,angulo,vanos,paso,brechas):
+    r=(paso-2.6)*.5
+    for j in range(vanos+1):
+        u=j*paso
+        caida=R(.9,4.1) if j-1 in brechas and j in brechas else 0.
+        bloque(u,-105,0,2.76,105-caida,3.25,pizarra)
+        for nivel in (0,-17,-35):
+            if nivel==0 and caida: continue
+            bloque(u,nivel-.56,0,3.81,.45,4.35,gris)
+            bloque(u,nivel-.11,0,3.42,.21,3.93,cal)
+            for s in (-1,1):
+                bloque(u,nivel-15,s*1.68,1.18,14.5,.64,tono(gris,.62))
+        if not caida:
+            bloque(u,0,0,2.6,r+.76,3.1,gris)
+            bloque(u,r+.76,0,3.2,.46,3.61,cal)
+            if j%3==1:
+                for k in (-1,1):
+                    columna(u,r+1.19,k*.96,R(2.4,6.),.54,True)
+            elif j in brechas or j-1 in brechas:
+                columna(u,r+1.17,0,R(3.,8.),.92,True)
+        if j==vanos:continue
+        centro=u+.5*paso
+        for h in [0,-17]:
+            if h==0 and (caida or j in brechas and j+1 in brechas):continue
+            roto=j in brechas and (not h or j%2)
+            arco(centro,h,0,r,3.02,gris,roto)
+            if roto:continue
+            for k in range(11):
+                a=(k-5)*r/5.5
+                bajo=(r*r-a*a)**.5+.24
+                bloque(centro+a,h+bajo,0,r/5.45,r+.86-bajo,2.71,tono(gris,R(.53,.88)))
+            if not h:
+                bloque(centro,r+.84,0,paso,.43,3.55,cal)
+                for k in range(6):
+                    if R(0,1)<.38:continue
+                    bloque(u+(k+.5)*paso/6,r+1.23,1.42,paso/6-.06,R(.22,.69),.38,gris)
+    for i,(u,v,h) in enumerate(V):
+        V[i]=(x+u*sin(angulo)-v*cos(angulo),-z+u*cos(angulo)+v*sin(angulo),cota+h)
+    cierra('viaducto')
+
+# Los vanos rotos forman ventanas a un nivel todavía más bajo.
+viaducto(-76,187,-38,.125,6,11.4,{1,4})
+viaducto(-84,111,-44,.21,7,10.6,{0,3,4})
+viaducto(-19,187,-63,-.065,11,13.6,{1,2,6,9})
+viaducto(-105,202,-70,.10,12,14.8,{0,4,5,9})
+
+# Restos de santuarios en espolones separados de los acueductos.
+for x,z,y,giro in [(-49,122,-20,.32),(-46,66,-23,-.27),(-47,154,-18,.48),
+                     (-22,76,-42,-.43),(-19,130,-36,.34),(-65,92,-36,.09)]:
+    lado=R(3.6,5.2)
+    torno(0,0,0,[(-105,lado*1.65,pizarra),(-14,lado,gris),(-2,lado*.88,pizarra)],9,.09)
+    for h,r in [(-2.2,1.58),(-1.6,1.81),(-1.13,1.66),(-.65,1.84)]:
+        bloque(0,h,0,r*lado,.67,r*lado,gris if h<-.5 else cal)
+    # El pavimento se desprende por las esquinas. El lintel conserva
+    # solo algunos de sus dentículos y sillares de coronación.
+    paso=lado*.322
+    for i in range(6):
+        for j in range(6):
+            if i in (0,5) and j in (0,5) and Q(0,1)<.64:continue
+            bloque((i-2.5)*paso,0,(j-2.5)*paso,paso-.047,Q(.15,.22),paso-.047,tono(gris,Q(.48,1.24)))
+    for j in range(18):
+        bloque(Q(-.88,.88)*lado,.17,Q(-.35,.35)*lado,Q(.12,.72),Q(.09,.47),Q(.22,.57),tono(gris,Q(.52,1.15)))
+    for fila_z in (-1,1):
+        for k in range(-1,2):
+            intacta=fila_z==1 and k>=0
+            columna(k*lado*.64,.21,fila_z*lado*.65,6.5 if intacta else R(1.1,6.1),.56,not intacta)
+    bloque(lado*.32,7.32,lado*.65,lado*1.28,.59,1.55,gris)
+    for k in range(12):
+        if Q(0,1)>.23:
+            bloque(lado*(.32+(k-5.5)*.105),7.72,lado*.65,lado*.071,.29,1.82,cal)
+    for k in range(5):
+        u=lado*(.32+(k-2)*.275)
+        bloque(u,7.94,lado*.65,lado*.275-.04,.32,1.92,tono(cal,Q(.57,1.12)))
+        if Q(0,1)>.42:
+            bloque(u,8.26,lado*.65,lado*.275-.08,Q(.15,.74),1.4,gris)
+    for i,(u,v,h) in enumerate(V):
+        V[i]=(x+u*cos(giro)-v*sin(giro),-z+u*sin(giro)+v*cos(giro),y+h)
+    cierra('santuario_hundido')
+
 # Oclusión estática local de juntas y basamentos.
 from mathutils.bvhtree import BVHTree
-objetos=[o for o in bpy.context.scene.objects if o.name.startswith(('calzada','umbral','pilares','faro','roca'))]
+objetos=[o for o in bpy.context.scene.objects if o.name.startswith(('calzada','orillas','umbral','pilares','faro','roca'))]
 pts,caras=[],[]
 for o in objetos:
     n=len(pts)

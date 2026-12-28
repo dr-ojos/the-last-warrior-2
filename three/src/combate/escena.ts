@@ -65,12 +65,14 @@ export class Escenario {
     this.losas = new Losas(superficie(caliza, this.ambiente.u, 0));
     this.escena.add(g.scene, panorama, this.losas.malla);
   }
-  // La luz conserva su dirección al seguir al jugador por la calzada.
+  // Luz rasante desde la orilla lejana. Recupera el ángulo de la plaza al llegar.
   // Ambiente.avanza restablece la posición solar antes de cada fotograma.
-  desplazaSol(x: number, z: number) {
+  desplazaSol(x: number, z: number, peso: number) {
     this.sol.target.position.set(x, 5, z);
-    this.sol.position.x += x;
-    this.sol.position.z += z;
+    this.sol.position.x += x - 24*peso;
+    this.sol.position.z += z + 14*peso;
+    this.sol.position.y += 5*peso;
+    this.sol.intensity *= 1 + .14*peso;
   }
   deshace(si: boolean) { for (const { m } of this.torres) { m.alphaHash = si; m.needsUpdate = true; } }
   sacude(fuerza: number, dir?: number) { this.temblor = Math.min(1, this.temblor + fuerza * this.calma); if (dir !== undefined) this.empuje.set(Math.sin(dir), 0, Math.cos(dir)).multiplyScalar(fuerza * .22 * this.calma); }
@@ -84,7 +86,7 @@ export class Escenario {
     }
     if (fijo) { const dx = fijo.x - x, dz = fijo.z - z, d = Math.hypot(dx, dz); if (d > .8) this.giro += giroCorto(Math.atan2(dx, dz) - .16 - this.giro) * (1 - Math.exp(-5 * dt)); this.alto += (.16 - this.alto) * (1 - Math.exp(-2 * dt)); }
     this.alto = Math.max(-.04, Math.min(1.1, this.alto)); const q = fijo ? Math.min(.38, 1.4 / Math.max(1, Math.hypot(fijo.x - x, fijo.z - z))) : 0, k = 1 - Math.exp(-11 * dt);
-    this.mira.x += (x + (fijo ? (fijo.x - x) * q : 0) - this.mira.x) * k; this.mira.z += (z + (fijo ? (fijo.z - z) * q : 0) - this.mira.z) * k; this.mira.y += ((fijo ? 1.25 : 1.35 - .56 * peso) + this.cota + this.sube * .5 - this.mira.y) * k;
+    this.mira.x += (x + (fijo ? (fijo.x - x) * q : 0) - this.mira.x) * k; this.mira.z += (z - 1.36 * peso + (fijo ? (fijo.z - z) * q : 0) - this.mira.z) * k; this.mira.y += ((fijo ? 1.25 : 1.35 - .56 * peso) + this.cota + this.sube * .5 - this.mira.y) * k;
     this.lejos += ((fijo ? 5.0 + Math.min(2, Math.hypot(fijo.x - x, fijo.z - z) * .22) : 5.4) - this.lejos) * (1 - Math.exp(-4 * dt));
     const inclinacion = THREE.MathUtils.lerp(this.alto, 53 * Math.PI / 180, peso);
     const distancia = THREE.MathUtils.lerp(this.lejos, alta?.radio ?? this.lejos, peso);

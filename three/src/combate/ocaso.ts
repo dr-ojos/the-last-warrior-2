@@ -88,7 +88,7 @@ function cantera() {
   tex.needsUpdate = true;
   return tex;
 }
-const ruido = cantera();
+export const ruido = cantera();
 export async function piedra() {
   const textura = await new THREE.TextureLoader().loadAsync(import.meta.env.BASE_URL + 'piedra/caliza.png');
   textura.wrapS = textura.wrapT = THREE.MirroredRepeatWrapping;

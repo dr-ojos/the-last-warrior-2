@@ -20,6 +20,7 @@ Revisado el 27 de diciembre de 2026 en un Mac con M5 y 24 GB, macOS 26.7.3 y Ble
 
 | Herramienta | Para qué | Licencia |
 | --- | --- | --- |
+| [Mossy Rock de Poly Haven](https://polyhaven.com/a/mossy_rock) | Calzada del Abismo, mapas de color, normal OpenGL, oclusión y rugosidad a 1K en `three/public/senda` | [CC0](https://polyhaven.com/license) |
 | [postprocessing de pmndrs](https://github.com/pmndrs/postprocessing) | Perfil de la onda de `ShockWaveEffect`, reescrito y modificado en `three/src/combate/impetu.ts`. No se instala la biblioteca | Zlib |
 | A.N.T. Landscape, Landform | Generar terreno y tallar ríos, cuestas y erosión | GPL |
 | Modular Tree | Árboles por nodos | GPL 3.0 |

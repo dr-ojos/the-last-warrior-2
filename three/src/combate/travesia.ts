@@ -22,7 +22,7 @@ export class Travesia extends Partida {
   }
   protected limita(p: { x:number; z:number }, margen=0) {
     if (this.etapa === 'arena') return super.limita(p,margen);
-    const minimo = this.apertura < .64 ? 82.5 : 13;
+    const minimo = this.apertura < .82 ? 82.5 : 13;
     p.z = Math.min(this.etapa==='duelo' ? 113-margen : 160, Math.max(minimo+margen,p.z));
     const t = tramo(p.z);
     const libre = t.ancho - (p.z<35 ? .63 : 1.03) - margen;
@@ -54,6 +54,14 @@ export class Travesia extends Partida {
     }
   }
   override paso(dt:number, orden:Orden) {
+    // Al mantener D o A en el puente, seguir su tangente. Las diagonales
+    // y el combate conservan control libre en los dos ejes de pantalla.
+    if ((this.etapa==='puente' || this.etapa==='puerta') && Math.abs(orden.mx)<.001 && orden.mz) {
+      const z=this.yo.z, sentido=Math.sign(orden.mz);
+      const dx=tramo(z+sentido*2).x-tramo(z).x;
+      const velocidad=Math.abs(orden.mz)/Math.hypot(dx,2);
+      orden={...orden,mx:dx*velocidad,mz:sentido*2*velocidad};
+    }
     super.paso(dt,orden);
     if (this.etapa!=='arena') {
       this.limita(this.yo);

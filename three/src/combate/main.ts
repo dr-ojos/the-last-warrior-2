@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { COLORES, Efectos } from './efectos';
 import { Escenario } from './escena';
+import type { Reflector } from 'three/addons/objects/Reflector.js';
 import { CAPA_AIRE } from './impetu';
 import { Taller, type Figura } from './figura';
 import { Interfaz } from './interfaz';
@@ -83,7 +84,7 @@ function posicionInicial() {
 function sigueViaje(v: Travesia) {
   if (jugando && etapa !== v.etapa) {
     etapa = v.etapa;
-    if (etapa === 'puente') ui.anuncia('Calzada del Abismo','Sigue los braseros hasta la puerta',2.6);
+    if (etapa === 'puente') ui.anuncia('Calzada del Abismo','Avanza a la derecha siguiendo los braseros',2.6);
     if (etapa === 'duelo') { ui.anuncia('El centinela','Derrota al guardián del paso'); sonido.suena('aviso',.62,0,.68); }
     if (etapa === 'puerta') { ui.anuncia('La puerta se abre','Cruza el desfiladero'); sonido.suena('caida',.73,0,.57); mundo.sacude(.52); }
     if (etapa === 'arena') { ui.anuncia('Plaza del Ocaso','Vida y aguante recuperados',1.15); sonido.suena('aviso',.44); }
@@ -122,15 +123,15 @@ function cuenta(s: Suceso) {
       mundo.sacude(fin ? .75 : .35, dir); sonido.suena('golpeFuerte', fin ? 1 : .7); if (fin) sonido.suena('parada', .4); break;
     }
     case 'abierto': ui.cifra(de!.x, 2.2 * FICHAS[de!.tipo].escala, de!.z, 'Abierto', 'critica'); sonido.suena('choque', .4, lado(de!), .8); break;
-    case 'salta': efectos.polvo(de!.x, de!.z, 7); sonido.suena('corteFuerte', .3, 0, .8); break;
-    case 'cae': f!.cuerpo.sacude(de!.giro, .5); mundo.sacude(.2); if (de!.ataque?.brinco && !mundo.ambiente.contacto(de!.x, de!.z, 1.1)) efectos.polvo(de!.x, de!.z, 7); break;                // el estruendo lo pone la hoja al dar en el suelo
+    case 'salta': efectos.polvo(de!.x, de!.z, 7, cotaSuelo(de!.z)); sonido.suena('corteFuerte', .3, 0, .8); break;
+    case 'cae': f!.cuerpo.sacude(de!.giro, .5); mundo.sacude(.2); if (de!.ataque?.brinco && !mundo.ambiente.contacto(de!.x, de!.z, 1.1)) efectos.polvo(de!.x, de!.z, 7, cotaSuelo(de!.z)); break;                // el estruendo lo pone la hoja al dar en el suelo
     case 'suelo': {
       const c = COLORES[de!.tipo], cerca = Math.max(.25, 1 - Math.hypot(s.x - p.yo.x, s.z - p.yo.z) / 14);
-      const mojado = !deCamino() && mundo.ambiente.tajoSuelo(s.x, s.z, s.dir, s.fuerza, luzSuelo.set(c.cuerpo)); if (!deCamino() && s.fuerza > .8) mundo.losas.rompe(s.x, s.z, s.dir, s.fuerza); efectos.suelo(s.x, s.z, s.dir, s.fuerza, c, mojado);
+      const mojado = !deCamino() && mundo.ambiente.tajoSuelo(s.x, s.z, s.dir, s.fuerza, luzSuelo.set(c.cuerpo)); if (!deCamino() && s.fuerza > .8) mundo.losas.rompe(s.x, s.z, s.dir, s.fuerza); efectos.suelo(s.x, s.z, s.dir, s.fuerza, c, mojado, cotaSuelo(s.z));
       mundo.sacude(.42 * s.fuerza * cerca, s.dir); sonido.suena('caida', .5 * s.fuerza * cerca, lado(s), 1.12 - .2 * s.fuerza); if (s.fuerza < .8) sonido.suena('choque', .25 * cerca, lado(s), .7); break;
     }
     case 'esquiva': if (de === p.yo) ui.cifra(de.x, 1.7, de.z, 'Esquivado', 'parada'); break;
-    case 'rueda': if(deCamino() || !mundo.ambiente.contacto(de!.x,de!.z,1.1)) efectos.polvo(de!.x, de!.z, 6); sonido.suena('corte', .22); break;
+    case 'rueda': if(deCamino() || !mundo.ambiente.contacto(de!.x,de!.z,1.1)) efectos.polvo(de!.x, de!.z, 6, cotaSuelo(de!.z)); sonido.suena('corte', .22); break;
     case 'muerte': efectos.impacto(de!.x, 1.1, de!.z, de!.giro + Math.PI, true, false); sonido.suena('caida', .35, lado(de!)); efectos.polvo(de!.x, de!.z, 8); break;
     case 'furia': ui.cifra(de!.x, 2.35 * FICHAS[de!.tipo].escala, de!.z, 'La máscara despierta', 'critica'); efectos.polvo(de!.x, de!.z, 14); mundo.sacude(.45); sonido.suena('aviso', .7, lado(de!), .5); sonido.suena('caida', .35, lado(de!), .6); break;
     case 'cansado': ui.cansancio(); break;
@@ -201,7 +202,7 @@ function avanza(dt: number, orden?: Orden) {
   const jugador = p.yo.estado === 'muerto' ? undefined : cara(p.yo);
   for (const l of p.rivales) figura(l).sigue(l, paso, quieto, jugador);
   if (p instanceof Travesia) {
-    mundo.cota=tramo(p.yo.z).y;
+    mundo.cota=p.etapa==='arena'?0:tramo(p.yo.z).y;
     figura(p.yo).raiz.position.y=p.yo.y+mundo.cota;
   }
   if (!pausado) for (const f of figuras.values()) f.destello = Math.max(0, f.destello - Math.max(0, dt - suave) * 9);      // el destello no espera a la pausa
@@ -212,7 +213,8 @@ function avanza(dt: number, orden?: Orden) {
   efectos.paso(pausado ? 0 : dt, jugando ? p.tiempo - antes : pausado ? 0 : dt, marco);
   const r = p.fijado !== undefined ? p.buscar(p.fijado) : undefined; mundo.sube = p.yo.y;
   if (!pausado) {
-    const alta = vista?.paso(dt,!deCamino());
+    const alta = vista?.paso(dt,!deCamino(),p.yo.x,p.yo.z);
+    if (alta) mundo.giro += alta.giro;
     const objetivo = r && !deCamino() ? { x:r.x, z:r.z, alto:FICHAS[r.tipo].escala } : undefined;
     mundo.sigue(p.yo.x, p.yo.z, dt, objetivo, alta);
     if (!alta?.peso) mundo.remata(p.remate && { x: p.remate.el[2] * .7 + p.yo.x * .3, z: p.remate.el[3] * .7 + p.yo.z * .3, dir: p.remate.dir }, dt);
@@ -234,7 +236,7 @@ try {
     $('inicio').querySelector('h1')!.innerHTML='Calzada del<br>Abismo';
     $('inicio').querySelector('p')!.textContent='Cruza el puente, vence al centinela y llega a la Plaza del Ocaso. Allí te esperan seis oleadas.';
     $('inicio').querySelector('dl')!.innerHTML = `
-      <dt>W A S D</dt><dd>Moverte · Mayús para correr</dd>
+      <dt>W A S D</dt><dd>D hacia la arena · W y S en los cruces · Mayús para correr</dd>
       <dt>Rueda</dt><dd>Acercar o alejar la vista de la calzada</dd>
       <dt>Clic o K</dt><dd>Tajo rápido · Clic derecho o L para golpe fuerte</dd>
       <dt>Tab</dt><dd>Fijar al centinela</dd>
@@ -250,6 +252,8 @@ try {
   menu.espada.traverse(o => {
     if (o.frustumCulled) { visibles.push(o); o.frustumCulled = false; }
   });
+  // El reflejo copia las capas de la cámara. Las ondas se calculan sobre la pantalla y saldrían desplazadas en los charcos.
+  mundo.escena.traverse(o => { if ((o as Reflector).isReflector) (o as Reflector).getReflectionCamera(mundo.camara).layers.disable(CAPA_AIRE); });
   // se preparan ya los rivales y los efectos, para que el primer golpe no dé un tirón
   const previas = (['recluta', 'campeon', 'kitsune'] as const).map(k => taller.crea(k)); previas.forEach(f => mundo.escena.add(f.raiz)); efectos.grupo.children.forEach(o => { o.visible = true; }); mundo.sigue(0, 4, 1); posicionInicial(); await mundo.pintor.compileAsync(mundo.escena, mundo.camara); mundo.pinta();
   // El shinobi y Kitsune tienen contornos y materiales distintos al desvanecerse.

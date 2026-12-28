@@ -171,6 +171,8 @@ export class Ambiente {
     }
   }
   contacto(x:number,z:number,fuerza:number) {
+    // El mapa de charcos solo cubre la plaza. En la calzada no hay agua.
+    if(Math.abs(x)>=21 || Math.abs(z)>=21) return false;
     const tex=this.u.humedad.value;
     if(tex.image.data![Math.floor((x+21)*LADO/42)+LADO*Math.floor((z+21)*LADO/42)]<117) return false;
     this.u.ondas.value[this.turno++%8].set(x,z,this.u.tiempo.value,fuerza);

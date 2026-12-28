@@ -16,6 +16,7 @@ Desde esta carpeta:
 | `sh taller.sh visor` | Abre el visor en http://127.0.0.1:5460. Usa el mismo puerto que `jugar`: con uno abierto ya tienes las dos páginas |
 | `sh taller.sh personaje guerrero` | Cuerpo con esqueleto de 69 huesos y 33 animaciones de combate a 60 fotogramas por segundo |
 | `sh taller.sh personaje jugadora --sexo mujer --musculo .7` | Otro cuerpo. No uses el nombre `guerrera`: sobrescribiría la base guardada de la jugadora. También `--peso`, `--altura`, `--edad` y `--clips` |
+| `sh taller.sh senda` | Regenera la Calzada del Abismo desde el perfil común y comprime su GLB para Three.js |
 | `sh taller.sh ocaso` | Regenera el coliseo de pruebas actual y su GLB comprimido para el combate |
 | `sh taller.sh arena coliseo --radio 14 --columnas 12` | Regenera solo el modelo de pruebas anterior |
 | `sh taller.sh arma katana --hoja .72` | Katana |
@@ -30,6 +31,14 @@ Cada personaje, arena y arma salen en `.blend`, `.glb` (Three.js) y `.fbx` (Unre
 ## Armadura de ronin
 
 [Guía de la armadura](docs/armadura-ronin.md): piezas, colores y cómo usarla de plantilla para otros personajes. En el visor se elige como personaje `ronin`. En el combate la lleva el jugador, en una copia ligera que se rehace con `cd three && npm run armadura -- ronin`; los rivales usan el guerrero base.
+
+## Calzada del Abismo
+
+En el servidor local puedes [iniciar el recorrido](http://127.0.0.1:5460/combate.html?modo=senda) o [entrar directamente al Coliseo de prueba](http://127.0.0.1:5460/combate.html). Solo el recorrido carga el puente y sus materiales.
+
+Mantén **D** para avanzar hacia la derecha o **A** para regresar. **W** y **S** permiten cruzar a la otra orilla del camino. Corre con **Mayús** y ajusta la distancia con la rueda. Al llegar al patio, fija al centinela con **Tab** cuando esté cerca. Véncelo para bajar la reja. En la plaza se recuperan la vida y el aguante, la cámara baja a la espalda del guerrero y comienzan las seis oleadas.
+
+El perfil de `three/src/combate/senda.json` define el trazado, las alturas y el ancho para Blender y para el movimiento. Si cambia, ejecuta `sh taller.sh senda` antes de probarlo. El sombreado de piedra húmeda y los reflejos se aplican en Three.js.
 
 ## Plaza del Ocaso
 
