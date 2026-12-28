@@ -40,6 +40,7 @@ El aviso de ataque, el contorno rojo, el destello al recibir un golpe y las regl
 
 ## Límites
 
+- El jefe final tiene su propio traje: [Kitsune](traje-kitsune.md).
 - La lámina no enseña la espalda: es propuesta de Claude.
 - En la lámina lleva un rollo de cuerda en la mano derecha. Aquí cuelga de la cadera, porque esa mano empuña la katana.
 - En los ataques más bruscos, el faldón puede estirarse un instante o dejar ver el pantalón.

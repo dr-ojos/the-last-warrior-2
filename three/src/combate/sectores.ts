@@ -66,6 +66,9 @@ export function agrupaSectores(o: THREE.Mesh, margen = 0, eje: 'y' | 'z' = 'z') 
  * lineal, también lo hace durante toda la transición entre oleadas. */
 export function sombraDePiedra(piezas: THREE.Mesh[], inicio: THREE.Vector3, fin: THREE.Vector3) {
   const puntos: number[] = [], caras: number[] = [];
+  // Los cortes de material y las aristas duras duplican posiciones en el GLB.
+  // La sombra de la piedra solo lee XYZ, sin normales, UV ni desplazamiento.
+  const posiciones = new Map<number, number>();
   const a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
   for (const o of piezas) {
     const g = o.geometry, p = g.attributes.position, indice = g.index;
@@ -73,8 +76,16 @@ export function sombraDePiedra(piezas: THREE.Mesh[], inicio: THREE.Vector3, fin:
     const usados = new Int32Array(p.count).fill(-1);
     const copia = (i: number) => {
       if (usados[i] === -1) {
-        usados[i] = puntos.length / 3;
-        puntos.push(p.getX(i), p.getY(i), p.getZ(i));
+        const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+        const clave = x + 37 * y + 997 * z;
+        let j = posiciones.get(clave);
+        // Ante una colisión, conservar ambos vértices sin redondear.
+        if (j === undefined || puntos[j] !== x || puntos[j + 1] !== y || puntos[j + 2] !== z) {
+          j = puntos.length;
+          posiciones.set(clave, j);
+          puntos.push(x, y, z);
+        }
+        usados[i] = j / 3;
       }
       caras.push(usados[i]);
     };
@@ -96,6 +107,7 @@ export function sombraDePiedra(piezas: THREE.Mesh[], inicio: THREE.Vector3, fin:
   g.setAttribute('position', new THREE.Float32BufferAttribute(puntos, 3));
   g.setIndex(caras);
   const sombra = new THREE.Mesh(g, new THREE.MeshBasicMaterial());
+  sombra.customDepthMaterial = new THREE.MeshDepthMaterial({ colorWrite: false });
   sombra.name = 'sombra_ruinas';
   sombra.layers.set(1);
   sombra.castShadow = true;

@@ -11,8 +11,8 @@ from mathutils.bvhtree import BVHTree
 from mathutils.geometry import delaunay_2d_cdt
 from mathutils.kdtree import KDTree
 
-MAT = ['placa', 'mecanismo', 'cuero', 'tela', 'mimbre', 'traje', 'neon', 'neon_hoja', 'acero', 'piel', 'cuerda', 'cinta']
-PLACA, MECA, CUERO, TELA, MIMBRE, TRAJE, NEON, HOJA, ACERO, PIEL, CUERDA, CINTA = range(12)
+MAT = ['placa', 'mecanismo', 'cuero', 'tela', 'mimbre', 'traje', 'neon', 'neon_hoja', 'acero', 'piel', 'cuerda', 'cinta', 'porcelana', 'pelo', 'carmin', 'pintura']
+PLACA, MECA, CUERO, TELA, MIMBRE, TRAJE, NEON, HOJA, ACERO, PIEL, CUERDA, CINTA, PORCELANA, PELO, CARMIN, PINTURA = range(16)
 A = lambda x: np.asarray(x, float)
 def uni(v): v = A(v); return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
 def paso(x, a, b): t = np.clip((A(x) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)

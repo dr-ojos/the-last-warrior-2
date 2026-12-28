@@ -17,12 +17,13 @@ interface Estela { malla: THREE.Mesh<THREE.BufferGeometry, THREE.ShaderMaterial>
 export interface Color3 { tinta: string; cuerpo: string; luz: string }
 export const COLORES: Record<string, Color3> = {
   guerrero: { tinta: '#04211f', cuerpo: '#19d3c3', luz: '#dcfffa' }, recluta: { tinta: '#1c0a06', cuerpo: '#d8622a', luz: '#ffe2bd' },
-  veterano: { tinta: '#0d1512', cuerpo: '#7fae9c', luz: '#eefff6' }, campeon: { tinta: '#19030a', cuerpo: '#e0203a', luz: '#ffd9c9' }
+  veterano: { tinta: '#0d1512', cuerpo: '#7fae9c', luz: '#eefff6' }, campeon: { tinta: '#19030a', cuerpo: '#e0203a', luz: '#ffd9c9' },
+  kitsune: { tinta: '#08060a', cuerpo: '#c1121f', luz: '#fff4ee' }
 };
 
 export class Efectos {
-  /** lo que lanzan puños y patadas más allá del cuerpo */ readonly impetu: Impetu; /** cuánto crecen sus efectos con la cámara lejos; 1 con la cámara a la espalda */ lejos = 1;
   readonly grupo = new THREE.Group(); private estelas: Estela[] = []; /** las chispas llevan su propio reloj: siguen volando aunque el golpe detenga la imagen */ private tiempo = { value: 0 }; private motas: Motas; private brumas: Motas;
+  /** lo que lanzan puños y patadas más allá del cuerpo */ readonly impetu: Impetu; /** cuánto crecen sus efectos con la cámara lejos; 1 con la cámara a la espalda */ lejos = 1;
   constructor(mapa: THREE.Texture) {
     mapa.colorSpace = THREE.NoColorSpace; mapa.flipY = false; mapa.wrapS = THREE.RepeatWrapping; mapa.generateMipmaps = false; mapa.minFilter = THREE.LinearFilter;
     const idx: number[] = []; for (let i = 0; i < N - 1; i++) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
@@ -53,8 +54,8 @@ export class Efectos {
   }
   corte(l: Luchador, camino: Camino, fuerte: boolean, color: Color3) {
     if (camino.otra) this.corte(l, camino.otra, fuerte, color);
-    const e = this.estelas.find(x => !x.viva) ?? this.estelas.reduce((a, b) => a.t > b.t ? a : b), p = e.malla.geometry.attributes.position as THREE.BufferAttribute, d = e.malla.geometry.attributes.dato as THREE.BufferAttribute;
     if (camino.ancho && camino.principal) this.impetu.corte(l, this.lejos);
+    const e = this.estelas.find(x => !x.viva) ?? this.estelas.reduce((a, b) => a.t > b.t ? a : b), p = e.malla.geometry.attributes.position as THREE.BufferAttribute, d = e.malla.geometry.attributes.dato as THREE.BufferAttribute;
     const fuera = new THREE.Vector3(), v = new THREE.Vector3(), remate = l.nombreAtaque?.startsWith('remate'), ancho = camino.ancho ? camino.ancho * .55 * Math.sqrt(this.lejos) : remate ? .4 : fuerte ? .84 : .62; const curva = l.ataque!.curva, t0 = cuando(curva, camino.desde); let largo = 0, total = 0; for (let i = 1; i < N; i++) total += camino.punta[i].distanceTo(camino.punta[i - 1]);
     for (let i = 0; i < N; i++) {
       const a = camino.mano[i], b = camino.punta[i]; fuera.subVectors(b, a).normalize(); if (i) largo += b.distanceTo(camino.punta[i - 1]); const nace = cuando(curva, camino.desde + (camino.hasta - camino.desde) * i / (N - 1)) - t0, s = largo / total, sobra = ancho * FILO / (1 - FILO);

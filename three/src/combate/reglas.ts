@@ -26,6 +26,8 @@ export interface Ataque {
   salto?: [number, number, number, number, number];
   /** el cuerpo salta dentro de la animación: instantes en que despega y en que pisa */
   brinco?: [number, number];
+  /** solo rivales: metros desde los que se lanza, si no los da su alcance */
+  lejos?: number;
 }
 const g = (desde: number, hasta: number, alcance: number, arco: number, dano: number, empuje: number, fuerte = false): Golpe => ({ desde, hasta, alcance, arco, dano, empuje, fuerte });
 const m = (con: Arma, ...x: Parameters<typeof g>): Golpe => ({ ...g(...x), con });
@@ -65,7 +67,14 @@ export const ATAQUES: Record<string, Ataque> = {
   caida: { clip: 'Sword_Heavy_Combo', ini: 2.06, fin: 3.87, coste: 40, golpes: [g(2.62, 2.77, 2.3, 1.5, 34, 5, true)], libre: 3.02, salto: [.10, .42, .70, .98, 2.1], suelo: [2.74, 1.4, 0, 1.4], curva: [[0, 2.06], [.12, 2.18], [.42, 2.42], [.76, 2.50], [.91, 2.59], [1.0, 2.78], [1.34, 2.95], [1.95, 3.87]] },
   rojo: { clip: 'Sword_Dash', ini: 0, fin: 1.44, coste: 0, golpes: [g(.31, .50, 2, 1, 32, 6, true)], rojo: true, avance: [.25, .47, 2.8], curva: [[0, 0], [.34, .13], [.84, .22], [.98, .52], [1.32, .74], [2.0, 1.44]] },
   zarpazo: { clip: 'Sword_Dash', ini: 0, fin: 1.56, coste: 0, golpes: [g(.31, .50, 2.1, 1, 22, 5, true)], avance: [.10, .45, 3.6], curva: [[0, 0], [.55, .10], [.82, .22], [.96, .52], [1.28, .78], [1.90, 1.56]] },
-  vendaval: { clip: 'Sword_Heavy_Combo', ini: 0, fin: 4.25, coste: 0, golpes: [g(.48, .62, 2.2, 1.3, 17, 2), g(1.13, 1.29, 2.2, 1.3, 17, 2), g(1.80, 1.97, 2.2, 1.5, 18, 2), g(2.59, 2.76, 2.4, 1.2, 32, 7, true)], avance: [.22, 2.65, 3.0], suelo: [2.66, 1.5, 0, 1.2], curva: [[0, 0], [.48, .24], [.75, .43], [.86, .64], [1.18, .88], [1.50, 1.08], [1.61, 1.30], [2.05, 1.56], [2.50, 1.76], [2.61, 1.98], [2.98, 2.34], [3.24, 2.53], [3.36, 2.78], [3.85, 3.0], [4.75, 4.25]] }
+  vendaval: { clip: 'Sword_Heavy_Combo', ini: 0, fin: 4.25, coste: 0, golpes: [g(.48, .62, 2.2, 1.3, 17, 2), g(1.13, 1.29, 2.2, 1.3, 17, 2), g(1.80, 1.97, 2.2, 1.5, 18, 2), g(2.59, 2.76, 2.4, 1.2, 32, 7, true)], avance: [.22, 2.65, 3.0], suelo: [2.66, 1.5, 0, 1.2], curva: [[0, 0], [.48, .24], [.75, .43], [.86, .64], [1.18, .88], [1.50, 1.08], [1.61, 1.30], [2.05, 1.56], [2.50, 1.76], [2.61, 1.98], [2.98, 2.34], [3.24, 2.53], [3.36, 2.78], [3.85, 3.0], [4.75, 4.25]] },
+
+  // Kitsune, el jefe final. Juega con el compás: aguanta el gesto más de lo que se espera y entonces corta.
+  danza: { clip: 'Sword_Regular_Combo', ini: 0, fin: 2.94, coste: 0, golpes: [g(.24, .36, 2, 1, 12, 1.5), g(.73, .87, 2, 1, 13, 1.5), g(1.53, 1.68, 2.1, 1.1, 21, 4.5, true)], avance: [.12, 1.56, 2.1], suelo: [1.63, 1.25, .6, .6], curva: [[0, 0], [.40, .11], [.56, .19], [.67, .38], [.88, .50], [1.06, .62], [1.20, .69], [1.31, .89], [1.72, 1.24], [2.16, 1.42], [2.38, 1.51], [2.50, 1.72], [2.90, 1.97], [3.60, 2.94]] },
+  iai: { clip: 'Sword_Dash', ini: 0, fin: 1.56, coste: 0, golpes: [g(.31, .50, 2.1, .9, 22, 5.5, true)], avance: [.22, .47, 5], curva: [[0, 0], [.42, .13], [1.10, .21], [1.22, .52], [1.55, .78], [2.20, 1.56]] },
+  coletazo: { clip: 'Marcial_Giratoria', ini: 0, fin: .90, coste: 0, golpes: [m('pie_l', .39, .50, 1.75, 1.5, 16, 5.5, true)], avance: [.05, .34, .9], curva: [[0, 0], [.34, .13], [.60, .30], [.68, .44], [.78, .53], [.96, .70], [1.30, .90]] },
+  acecho: { clip: 'Sword_Heavy_Combo', ini: 2.06, fin: 3.87, coste: 0, lejos: 6.8, golpes: [g(2.62, 2.77, 2.1, 1.3, 24, 5, true)], salto: [.34, .76, 1.04, 1.32, 2.5], suelo: [2.74, 1.4, 0, 1.4], curva: [[0, 2.06], [.34, 2.18], [.76, 2.42], [1.10, 2.50], [1.25, 2.59], [1.34, 2.78], [1.72, 2.95], [2.45, 3.87]] },
+  luna: { clip: 'Sword_Heavy_Combo', ini: 1.42, fin: 2.12, coste: 0, golpes: [g(1.80, 1.97, 2.4, 2.2, 28, 6, true)], rojo: true, avance: [1.70, 1.95, 2.2], curva: [[0, 1.42], [.42, 1.60], [.96, 1.75], [1.09, 1.98], [1.40, 2.04], [1.95, 2.12]] }
 };
 /** Instante de la animación a los `t` segundos: pasa por los puntos de la curva sin rebotar ni volver atrás. */
 export function enCurva(c: [number, number][], t: number) {
@@ -82,18 +91,22 @@ export function vuelo([a, b, c, d, alto]: [number, number, number, number, numbe
   return { y: t >= d ? 0 : alto * (1 - (1 - u) ** 2) * (1 - k * k), x: v * v * (3 - 2 * v) };
 }
 
-export type Tipo = 'guerrero' | 'recluta' | 'veterano' | 'campeon';
-interface Ficha { nombre: string; vida: number; paso: number; escala: number; /** daño seguido que aguanta sin perder el ataque */ firmeza: number; /** paradas que aguanta antes de rendirse, y segundos que pasa rendido */ temple: number; rendido: number; ataques: [string, number][]; descanso: [number, number]; guardia: number; /** probabilidad de apartarse de un salto; sube si se repiten */ aparta: number }
+export type Tipo = 'guerrero' | 'recluta' | 'veterano' | 'campeon' | 'kitsune';
+interface Ficha { nombre: string; vida: number; paso: number; escala: number; /** daño seguido que aguanta sin perder el ataque */ firmeza: number; /** paradas que aguanta antes de rendirse, y segundos que pasa rendido */ temple: number; rendido: number; ataques: [string, number][]; descanso: [number, number]; guardia: number; /** probabilidad de apartarse de un salto; sube si se repiten */ aparta: number;
+  /** solo los jefes: lo que se dice de él al entrar. No caen de un solo remate */ jefe?: string;
+  /** a media vida cambia de golpes y descansa menos */ furia?: { ataques: [string, number][]; descanso: [number, number] } }
 export const FICHAS: Record<Tipo, Ficha> = {
   guerrero: { nombre: 'Guerrero', vida: 120, paso: 4.8, escala: 1, firmeza: 0, temple: 0, rendido: 0, ataques: [], descanso: [0, 0], guardia: 0, aparta: 0 },
   recluta: { nombre: 'Recluta', vida: 74, paso: 3.9, escala: .98, firmeza: 0, temple: 2, rendido: 3.4, ataques: [['tajo', 2], ['doblete', 2], ['punetazo', 1]], descanso: [1.3, 2.6], guardia: 0, aparta: .1 },
   veterano: { nombre: 'Veterano', vida: 94, paso: 4.3, escala: 1.02, firmeza: 30, temple: 3, rendido: 3.8, ataques: [['tajo', 2], ['serie', 2], ['zarpazo', 1], ['rojo', 1.2]], descanso: [1, 2.1], guardia: .4, aparta: .35 },
-  campeon: { nombre: 'El Campeón', vida: 330, paso: 4.5, escala: 1.16, firmeza: 95, temple: 5, rendido: 4.4, ataques: [['serie', 2], ['zarpazo', 2], ['vendaval', 2], ['rojo', 2]], descanso: [.7, 1.5], guardia: .18, aparta: .4 }
+  campeon: { nombre: 'El Campeón', vida: 330, paso: 4.5, escala: 1.16, firmeza: 95, temple: 5, rendido: 4.4, ataques: [['serie', 2], ['zarpazo', 2], ['vendaval', 2], ['rojo', 2]], descanso: [.7, 1.5], guardia: .18, aparta: .4, jefe: 'El dueño de la arena' },
+  kitsune: { nombre: 'Kitsune', vida: 290, paso: 4.9, escala: 1.14, firmeza: 95, temple: 5, rendido: 4.4, ataques: [['danza', 2.2], ['iai', 1.8], ['coletazo', 1.6], ['rojo', 1.2], ['acecho', 1]], descanso: [.8, 1.6], guardia: .22, aparta: .5, jefe: 'La máscara del zorro blanco',
+    furia: { ataques: [['danza', 1.8], ['acecho', 1.8], ['luna', 1.8], ['iai', 1.8], ['coletazo', 1.2]], descanso: [.5, 1.1] } }
 };
-export const OLEADAS: Tipo[][] = [['recluta'], ['recluta', 'recluta'], ['veterano', 'recluta'], ['veterano', 'veterano'], ['campeon']];
+export const OLEADAS: Tipo[][] = [['recluta'], ['recluta', 'recluta'], ['veterano', 'recluta'], ['veterano', 'veterano'], ['campeon'], ['kitsune']];
 export const RADIO = 16, CUERPO = .42, CORRER = 7.6, ANDAR = 1.5;
 
-/** parte de la vida que se recupera, poco a poco, al vencer cada oleada; el aguante vuelve entero */
+/** parte de la vida que se recupera, poco a poco, al vencer cada oleada; el aguante vuelve entero. Antes de la última se recupera toda */
 export const ALIVIO = .6;
 const RESPIRO = 2.4;
 
@@ -106,14 +119,14 @@ export interface Luchador {
   /** dónde va a caer, desde qué rumbo saltó y sobre quién */ cae?: { x: number; z: number; dir: number; a?: number };
   // solo los rivales
   /** le han esquivado el golpe rojo: queda vendido al acabarlo */ abierto?: boolean;
-  espera: number; puesto: number; quiere?: string; vuelta: number; /** hacia dónde camina, si no es hacia donde mira */ rumbo?: number; /** golpes seguidos recibidos, y cuánto le queda de no dejarse parar */ racha: number; harto: number;
+  espera: number; puesto: number; quiere?: string; vuelta: number; /** hacia dónde camina, si no es hacia donde mira */ rumbo?: number; /** golpes seguidos recibidos, y cuánto le queda de no dejarse parar */ racha: number; harto: number; /** pasó de media vida */ furia?: boolean;
 }
 export interface Orden { mx: number; mz: number; correr: boolean; guardia: boolean; ligero?: boolean; fuerte?: boolean; /** M */ puno?: boolean; /** coma */ pie?: boolean; /** punto */ tecnica?: boolean; saltar?: boolean; esquivar?: boolean; fijar?: boolean }
 export type Suceso =
   | { tipo: 'corte'; de: number; fuerte: boolean } | { tipo: 'aviso'; de: number; rojo: boolean } | { tipo: 'salta' | 'cae' | 'abierto'; de: number }
   | { tipo: 'suelo'; de: number; x: number; z: number; dir: number; fuerza: number }
   | { tipo: 'golpe'; de: number; a: number; dano: number; fuerte: boolean; critico: boolean; x: number; z: number }
-  | { tipo: 'bloqueo' | 'parada'; de: number; a: number; x: number; z: number } | { tipo: 'esquiva' | 'rueda' | 'muerte' | 'cansado' | 'aturdido' | 'rendido'; de: number }
+  | { tipo: 'bloqueo' | 'parada'; de: number; a: number; x: number; z: number } | { tipo: 'esquiva' | 'rueda' | 'muerte' | 'cansado' | 'aturdido' | 'rendido' | 'furia'; de: number }
   | { tipo: 'remate'; de: number; a: number; n: 1 | 2; dano: number; ultimo: boolean; x: number; z: number }
   | { tipo: 'oleada'; numero: number } | { tipo: 'victoria' } | { tipo: 'derrota' };
 
@@ -189,7 +202,7 @@ export class Partida {
   }
   private empieza(l: Luchador, nombre: string) {
     const a = ATAQUES[nombre], seguido = l.clip === a.clip && Math.abs(l.tClip - a.ini) < .15;
-    this.pasa(l, 'ataque'); l.rumbo = undefined; l.ataque = a; l.nombreAtaque = nombre; l.tocados.clear(); if (!seguido) this.anima(l, a.clip, a.ini);
+    this.pasa(l, 'ataque'); l.rumbo = undefined; l.ataque = a; l.nombreAtaque = nombre; l.tocados.clear(); if (a.salto && l !== this.yo) l.cae = { x: l.x, z: l.z, dir: l.giro, a: this.yo.id }; if (!seguido) this.anima(l, a.clip, a.ini);
   }
   /** Salta hacia el rival y cae sobre él con la espada en alto. */
   private salto(o: Orden) {
@@ -200,14 +213,15 @@ export class Partida {
   }
   /** hasta que empieza a caer corrige el rumbo hacia el rival */
   private vuela(l: Luchador, a: Ataque, dt: number) {
-    const m = l.cae!, [, , cae, toca] = a.salto!, antes = vuelo(a.salto!, l.t - dt), ya = vuelo(a.salto!, l.t), r = m.a !== undefined ? this.buscar(m.a) : undefined; l.y = ya.y;
+    const m = l.cae!, [, , cae, toca] = a.salto!, antes = vuelo(a.salto!, l.t - dt), ya = vuelo(a.salto!, l.t), r = m.a !== undefined ? this.buscar(m.a) : undefined, mio = l === this.yo; l.y = ya.y;
+    if (!mio && l.t >= a.salto![0] && l.t - dt < a.salto![0]) { m.dir = l.giro; this.sucesos.push({ tipo: 'salta', de: l.id }); }
     if (r && l.t < cae) { m.x = r.x - Math.sin(m.dir) * 1.25; m.z = r.z - Math.cos(m.dir) * 1.25; if (Math.hypot(r.x - l.x, r.z - l.z) > .7) l.giro = hacia(l.giro, Math.atan2(r.x - l.x, r.z - l.z), dt * 8); }
-    if (r && l.t >= cae - .06 && l.t - dt < cae - .06 && (r.estado === 'libre' || r.estado === 'guardia' || r.estado === 'ataque' && !r.ataque!.rojo && r.tClip < r.ataque!.golpes[0].desde - .03) && this.azar() < Math.min(.97, FICHAS[r.tipo].aparta + .35 * (this.saltos - 1))) {
+    if (mio && r && l.t >= cae - .06 && l.t - dt < cae - .06 && (r.estado === 'libre' || r.estado === 'guardia' || r.estado === 'ataque' && !r.ataque!.rojo && r.tClip < r.ataque!.golpes[0].desde - .03) && this.azar() < Math.min(.97, FICHAS[r.tipo].aparta + .35 * (this.saltos - 1))) {
       // rueda a un lado y vuelve enseguida: quien falla la caída queda vendido
       const lado = this.azar() < .5 ? 1 : -1, sale = Math.atan2(r.x - l.x, r.z - l.z) + lado * 1.3; this.pasa(r, 'esquiva'); r.giro = sale; r.v = 0; r.rumbo = undefined; this.anima(r, 'Roll', .07, 1.02 / RUEDA); r.quiere = FICHAS[r.tipo].ataques[0][0]; m.a = undefined; this.sucesos.push({ tipo: 'rueda', de: r.id });
     }
     if (ya.x > antes.x) { const k = (ya.x - antes.x) / (1 - antes.x); l.x += (m.x - l.x) * k; l.z += (m.z - l.z) * k; }
-    if (l.t >= toca && l.t - dt < toca) { this.sucesos.push({ tipo: 'cae', de: l.id }); if (!l.tocados.size) this.reposo = 1; }      // fallar la caída corta el aliento
+    if (l.t >= toca && l.t - dt < toca) { this.sucesos.push({ tipo: 'cae', de: l.id }); if (mio && !l.tocados.size) this.reposo = 1; }      // fallar la caída corta el aliento
   }
   private reboto(o: Orden, quiere?: Boton | 'saltar' | 'esquivar') {
     const yo = this.yo; if (yo.t < .24) return;
@@ -233,11 +247,13 @@ export class Partida {
     else if (yo.nombreAtaque !== 'remate1' && (yo.estado !== 'ataque' || yo.tClip > ATAQUES.remate2.libre!)) this.remate = undefined;
   }
   private corta(n: 1 | 2) {
-    const m = this.remate!, yo = this.yo, r = this.buscar(m.a)!, mata = r.tipo !== 'campeon' || r.vida <= DANO_REMATE, dano = n === 1 ? 0 : mata ? r.vida : DANO_REMATE, ultimo = n === 2 && mata && this.vivos().length === 1;
+    const m = this.remate!, yo = this.yo, r = this.buscar(m.a)!, mata = !FICHAS[r.tipo].jefe || r.vida <= DANO_REMATE, dano = n === 1 ? 0 : mata ? r.vida : DANO_REMATE, ultimo = n === 2 && mata && this.vivos().length === 1;
     this.sucesos.push({ tipo: 'remate', de: yo.id, a: r.id, n, dano, ultimo, x: r.x, z: r.z }); this.pesa(n === 1 ? 'remate1' : 'remate2'); if (n === 1) return;
     r.vida -= dano; r.temple = r.desequilibrio = 0;
-    if (mata) this.mata(r, true); else { this.derriba(r); r.dura = 0; } if (ultimo) this.lento = .5;
+    if (mata) this.mata(r, true); else { this.derriba(r); r.dura = 0; this.enfada(r); } if (ultimo) this.lento = .5;
   }
+  /** a media vida el jefe se quita las cortesías */
+  private enfada(q: Luchador) { if (q.furia || !FICHAS[q.tipo].furia || q.vida > q.vidaMax / 2) return; q.furia = true; q.espera = Math.min(q.espera, .6); this.sucesos.push({ tipo: 'furia', de: q.id }); }
   private mata(q: Luchador, rendido = false) { this.pasa(q, 'muerto'); q.quiere = undefined; q.v = 0; this.anima(q, 'Death01', rendido ? .75 : .05, 1.1); this.sucesos.push({ tipo: 'muerte', de: q.id }); if (q !== this.yo) this.bajas++; }
   private ruedo(o: Orden) {
     this.memoria = undefined; if (!this.gasta(20)) return false;
@@ -294,20 +310,20 @@ export class Partida {
   // ------------------------------------------------------------------ los rivales
   private piensa(r: Luchador, dt: number) {
     if (r.estado === 'muerto') return;
-    const f = FICHAS[r.tipo], yo = this.yo, dx = yo.x - r.x, dz = yo.z - r.z, d = Math.hypot(dx, dz), mira = Math.atan2(dx, dz); r.espera -= dt; r.desequilibrio = Math.max(0, r.desequilibrio - dt * 9); r.harto -= dt; if ((r.sereno += dt) > 4 && r.estado !== 'rendido') r.temple = Math.max(0, r.temple - dt * .3); if (this.remate) { r.quiere = undefined; r.espera = Math.max(r.espera, .7); } if (r.estado === 'libre' && r.t > 1.2) r.racha = 0;
-    if (r.estado === 'ataque') { const a = r.ataque!; if (a.rojo) { if (r.tClip < .19) r.giro = hacia(r.giro, mira, dt * 3.2); } else if (r.tClip < a.golpes[0].desde - .02) r.giro = hacia(r.giro, mira, dt * 4.5); else if (a.golpes.some(x => r.tClip < x.desde)) r.giro = hacia(r.giro, mira, dt * 1.6); return; }
+    const f = FICHAS[r.tipo], { ataques, descanso } = r.furia ? f.furia! : f, yo = this.yo, dx = yo.x - r.x, dz = yo.z - r.z, d = Math.hypot(dx, dz), mira = Math.atan2(dx, dz); r.espera -= dt; r.desequilibrio = Math.max(0, r.desequilibrio - dt * 9); r.harto -= dt; if ((r.sereno += dt) > 4 && r.estado !== 'rendido') r.temple = Math.max(0, r.temple - dt * .3); if (this.remate) { r.quiere = undefined; r.espera = Math.max(r.espera, .7); } if (r.estado === 'libre' && r.t > 1.2) r.racha = 0;
+    if (r.estado === 'ataque') { const a = r.ataque!; if (a.rojo) { if (r.tClip < a.golpes[0].desde - .119) r.giro = hacia(r.giro, mira, dt * 3.2); } else if (r.tClip < a.golpes[0].desde - .02) r.giro = hacia(r.giro, mira, dt * 4.5); else if (a.golpes.some(x => r.tClip < x.desde)) r.giro = hacia(r.giro, mira, dt * 1.6); return; }
     if (r.estado === 'guardia') { r.giro = hacia(r.giro, mira, dt * 6); if (r.tClip > .52) r.ritmo = 0; if (r.t > r.dura) this.pasa(r, 'libre'); return; }
     if (r.estado !== 'libre') return;
     if (yo.estado === 'muerto') { r.v = Math.max(0, r.v - dt * 14); this.camina(r); return; }
     // ve venir un golpe y levanta la guardia
     if (yo.estado === 'ataque' && yo.t < dt * 1.5 && d < 2.6 && this.azar() < f.guardia) { this.pasa(r, 'guardia'); r.dura = .55 + this.azar() * .5; r.v = 0; r.giro = mira; this.anima(r, 'Sword_Block', .05, 3); return; }
-    if (r.harto > 0 && !r.quiere && d < 3.2) r.quiere = f.ataques[0][0];
+    if (r.harto > 0 && !r.quiere && d < 3.2) r.quiere = ataques[0][0];
     const atacan = this.rivales.filter(x => x !== r && x.estado !== 'muerto' && (x.estado === 'ataque' || x.quiere)).length, caben = this.oleada >= 4 ? 2 : 1;
-    if (!r.quiere && r.espera <= 0 && atacan < caben && this.fase === 'lucha') { let n = this.azar() * f.ataques.reduce((s, x) => s + x[1], 0); r.quiere = f.ataques.find(x => (n -= x[1]) < 0)![0]; if (atacan && r.quiere === 'rojo') r.quiere = f.ataques[0][0]; }
+    if (!r.quiere && r.espera <= 0 && atacan < caben && this.fase === 'lucha') { let n = this.azar() * ataques.reduce((s, x) => s + x[1], 0); r.quiere = ataques.find(x => (n -= x[1]) < 0)![0]; if (atacan && r.quiere === 'rojo') r.quiere = ataques[0][0]; }
     let meta = { x: yo.x, z: yo.z }, para = 0;
     if (r.quiere) {
-      const a = ATAQUES[r.quiere], entra = a.golpes[0].alcance * f.escala + (a.golpes.length > 1 ? .2 : (a.avance?.[2] ?? 0) * .7) - .3; para = entra;
-      if (d < entra) { const n = r.quiere; r.quiere = undefined; r.espera = f.descanso[0] + this.azar() * (f.descanso[1] - f.descanso[0]); r.giro = mira; r.v = 0; this.empieza(r, n); this.sucesos.push({ tipo: 'aviso', de: r.id, rojo: !!a.rojo }); return; }
+      const a = ATAQUES[r.quiere], entra = a.lejos ?? a.golpes[0].alcance * f.escala + (a.golpes.length > 1 ? .2 : (a.avance?.[2] ?? 0) * .7) - .3; para = entra;
+      if (d < entra) { const n = r.quiere; r.quiere = undefined; r.espera = descanso[0] + this.azar() * (descanso[1] - descanso[0]); r.giro = mira; r.v = 0; this.empieza(r, n); this.sucesos.push({ tipo: 'aviso', de: r.id, rojo: !!a.rojo }); return; }
     } else {                                                // espera su turno a distancia y cambia de sitio de vez en cuando
       if (this.azar() < dt * .35) r.puesto += (this.azar() - .5) * 2.4; const lejos = 3.7;
       meta = { x: yo.x + Math.sin(r.puesto) * lejos, z: yo.z + Math.cos(r.puesto) * lejos }; this.limita(meta,.5); para = .35;
@@ -382,6 +398,7 @@ export class Partida {
     q.vida = Math.max(0, q.vida - dano); q.ex += Math.sin(dir) * h.empuje / FICHAS[q.tipo].escala; q.ez += Math.cos(dir) * h.empuje / FICHAS[q.tipo].escala;
     this.sucesos.push({ tipo: 'golpe', de: l.id, a: q.id, dano, fuerte: !!h.fuerte, critico, x, z }); const pesado = !!h.fuerte || !!l.nombreAtaque?.startsWith('fuerte'); this.pesa(pesado ? critico ? 'castigo' : 'fuerte' : critico ? 'critico' : 'normal');
     if (!q.vida) { this.mata(q); if (q === this.yo || !this.vivos().length) { this.pesa('ultimo'); this.lento = .7; } return; }
+    this.enfada(q);
     if (q.estado === 'rendido') return;                     // sigue de rodillas hasta que lo rematen o se rehaga
     if (mio && pesado && this.gastaTemple(q, l.nombreAtaque === 'caida' ? .6 : .4)) return;
     if (q.ataque?.rojo) return;                             // lo encaja y sigue: el golpe rojo no se corta
@@ -414,7 +431,7 @@ export class Partida {
       else if (!this.vivos().length) { this.fase = 'descanso'; this.falta = RESPIRO; this.fijado = undefined; }
     } else if (this.fase === 'descanso') {
       const sigue = this.oleada > 0 && this.oleada < OLEADAS.length, yo = this.yo;
-      if (sigue) { yo.vida = Math.min(yo.vidaMax, yo.vida + yo.vidaMax * ALIVIO * Math.min(dt, this.falta) / RESPIRO); this.aguante = Math.min(this.aguanteMax, this.aguante + this.aguanteMax * dt / RESPIRO); }
+      if (sigue) { yo.vida = Math.min(yo.vidaMax, yo.vida + yo.vidaMax * (this.oleada === OLEADAS.length - 1 ? 1 : ALIVIO) * Math.min(dt, this.falta) / RESPIRO); this.aguante = Math.min(this.aguanteMax, this.aguante + this.aguanteMax * dt / RESPIRO); }
       if ((this.falta -= dt) > 0) return;
       if (sigue) yo.vida = Math.round(yo.vida);
       if (this.oleada >= OLEADAS.length) { this.fase = 'victoria'; this.sucesos.push({ tipo: 'victoria' }); }

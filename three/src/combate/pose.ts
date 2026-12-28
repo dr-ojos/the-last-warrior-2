@@ -4,10 +4,12 @@ import { Group, Skeleton } from 'three';
 // Ambas cámaras ven las mismas matrices, incluidas las de la tela.
 export class EsqueletoDePose extends Skeleton {
   pendiente = true;
+  revision = 0;
 
   override update() {
     if (!this.pendiente) return;
     super.update();
+    this.revision++;
     this.pendiente = false;
   }
 }

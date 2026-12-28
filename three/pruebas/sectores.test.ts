@@ -57,3 +57,27 @@ test('la sombra conserva las caras posteriores y las que cambian de lado al pone
     [0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1]);
   assert.equal(g.index!.count, 9);
 });
+
+test('las costuras de la piedra comparten posición sin fundir puntos distintos ni perder caras', () => {
+  const pieza = (x: number, y: number) => {
+    const g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.Float32BufferAttribute([x,y,0, 0,1,0, 1,0,0], 3));
+    const o = new THREE.Mesh(g.setIndex([0, 1, 2]));
+    o.castShadow = true;
+    return o;
+  };
+  // (37,-1,0) y (0,0,0) caen en la misma clave. La posición no coincide.
+  const piezas = [pieza(0, 0), pieza(0, 0), pieza(37, -1)];
+  const sol = new THREE.Vector3(0, 1, 0);
+  const sombra = sombraDePiedra(piezas, sol, sol);
+  const g = sombra.geometry;
+  assert.equal(g.attributes.position.count, 4);
+  assert.equal(g.index!.count, 9);
+  for (let i = 0; i < 9; i++) {
+    const punto = new THREE.Vector3().fromBufferAttribute(g.attributes.position, g.index!.getX(i));
+    const original = piezas[Math.floor(i / 3)].geometry.attributes.position;
+    assert.deepEqual(punto, new THREE.Vector3().fromBufferAttribute(original, i % 3));
+  }
+  assert.equal(sombra.customDepthMaterial!.depthWrite, true);
+  assert.equal(sombra.customDepthMaterial!.colorWrite, false);
+});

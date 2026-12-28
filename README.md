@@ -20,6 +20,7 @@ Desde esta carpeta:
 | `sh taller.sh arena coliseo --radio 14 --columnas 12` | Regenera solo el modelo de pruebas anterior |
 | `sh taller.sh arma katana --hoja .72` | Katana |
 | `sh taller.sh armadura shinobi --diseno shinobi` | Traje de los rivales. [Guía](docs/traje-shinobi.md) |
+| `sh taller.sh armadura kitsune --diseno kitsune` | Kitsune, el jefe del coliseo. [Guía](docs/traje-kitsune.md) |
 | `sh taller.sh armadura ronin` | Armadura de ronin con luz de neón, a medida del guerrero. También `--color ff2a3c`, `--cuerpo otro` y `--sin-hornear` para probar formas deprisa |
 | `sh taller.sh abrir salida/personajes/guerrero.blend` | Abre Blender con los complementos del proyecto |
 | `cd three && npm run optimizar -- ../salida/personajes/guerrero.glb` | Copia ligera para la web en `salida/web` |
@@ -40,7 +41,7 @@ Blender guarda la geometría y la oclusión en `salida/entornos/ocaso` en los tr
 
 ## Combate
 
-Cinco oleadas contra guerreros shinobi, seguidas, con un respiro entre una y otra que cura parte de la vida, y el Campeón al final.
+Seis oleadas seguidas, con un respiro entre una y otra que cura parte de la vida: cuatro de guerreros shinobi, el Campeón y, al final, [Kitsune](docs/traje-kitsune.md), el zorro de la máscara blanca. Antes de él se recupera toda la vida.
 
 | Tecla | Acción |
 | --- | --- |
@@ -53,8 +54,8 @@ Cinco oleadas contra guerreros shinobi, seguidas, con un respiro entre una y otr
 | Espacio o V | Esquivar rodando |
 | E o J | Guardia. Púlsala justo antes de cada golpe para pararlo. El rival sigue su serie, pero cada parada llena su barra amarilla y al final se rinde |
 | F, o golpe fuerte corriendo | Salto con caída. Gasta 40 de aguante. Si aciertas, rebotas hacia atrás; si fallas o lo repites mucho, quedas vendido |
-| Contorno rojo en un rival | Golpe imparable del Veterano y del Campeón. Esquívalo en el último momento y quedará abierto |
-| Golpe fuerte junto a un rendido | Lo remata. El Campeón pierde 170 de vida y se levanta |
+| Contorno rojo en un rival | Golpe imparable del Veterano, del Campeón y de Kitsune. Esquívalo en el último momento y quedará abierto |
+| Golpe fuerte junto a un rendido | Lo remata. El Campeón y Kitsune pierden 170 de vida y se levantan |
 | Tab | Fijar a un rival |
 | Ratón o flechas | Cámara |
 | P, N | Pausa, sonido |
@@ -63,7 +64,7 @@ También hay código para mando, sin probar con uno.
 
 - `src/combate/reglas.ts` contiene todas las reglas y los números de vida, daño y tiempos. No depende de Three.js.
 - `src/combate/marcial.ts` construye las animaciones de puño y pie a partir de unas pocas posturas clave. Para retocar un golpe se cambian sus posturas; en la consola, `E.ficha('Marcial_Circular', [0, .23, .33])` las enseña sobre fondo claro.
-- `src/combate/impetu.ts` dibuja las ondas de choque de puños y patadas. Las de cada golpe se definen en `ONDAS`.
+- `src/combate/impetu.ts` dibuja las ondas de choque de puños y patadas. El tamaño y el origen de cada una están en `GOLPES`.
 - `src/combate/cuerpo.ts` mueve el cuerpo sobre la animación: inercia, zancada, pies clavados, resortes al cargar y encajar golpes, mirada y torsión de los huesos.
 - El compás de cada golpe es su `curva` en `reglas.ts`: pares de segundos e instante de la animación. Más tiempo antes del tajo da más carga; menos durante el tajo, más pegada.
 - En la consola del navegador, con `npm run dev`: `const E = await combate.estudio(); E.mide()` dice si los pies patinan o se hunden y si alguna articulación da tirones. `E.poses` y `E.tira` sacan hojas de posturas.

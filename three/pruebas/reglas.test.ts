@@ -22,7 +22,7 @@ test('la guardia sostenida gasta aguante en lugar de vida', () => {
   const { p, r } = duelo(1.5); r.quiere = 'tajo'; const s = corre(p, 2.4, () => ({ guardia: true })); assert.ok(s.some(x => x.tipo === 'bloqueo')); assert.equal(p.yo.vida, p.yo.vidaMax); assert.ok(p.aguante < 100);
 });
 test('todo ataque rival avisa al menos 0,4 s antes de herir', () => {
-  for (const f of Object.values(FICHAS)) for (const [n] of f.ataques) { const a = ATAQUES[n], s = cuando(a.curva, a.golpes[0].desde); assert.ok(s >= .4, `${n} avisa ${s.toFixed(2)} s`); }
+  for (const f of Object.values(FICHAS)) for (const [n] of [...f.ataques, ...f.furia?.ataques ?? []]) { const a = ATAQUES[n], s = cuando(a.curva, a.golpes[0].desde); assert.ok(s >= .4, `${n} avisa ${s.toFixed(2)} s`); }
 });
 test('el tercer tajo derriba y al caído no se le remata', () => {
   const { p, r } = duelo(1.4); r.vida = r.vidaMax = 900; let abajo = 0; for (let t = 0; t < 4 && !abajo; t += DT) { p.paso(DT, { ...quieto(), ligero: Math.round(t / DT) % 12 === 0 }); if (r.estado === 'caido') abajo = r.vida; } assert.ok(abajo, 'cae'); corre(p, .8, t => ({ ligero: t % .1 < DT })); assert.equal(r.vida, abajo); corre(p, 1.2); assert.notEqual(r.estado, 'caido', 'se levanta');
@@ -100,8 +100,8 @@ test('la pausa crece con el peso del golpe', () => {
 
 /** un rival que lanza el golpe rojo contra un jugador que hace lo que diga `orden` */
 function roja(orden: (r: Partida['yo'], falta: number) => Partial<Orden>, tipo: 'veterano' | 'campeon' = 'veterano', s = 2.2) { const { p, r } = duelo(3, tipo); r.quiere = 'rojo'; const todo: Suceso[] = []; for (let i = 0; i < s / DT; i++) { const a = r.ataque; p.paso(DT, { ...quieto(), ...orden(r, a ? cuando(a.curva, a.golpes[0].desde) - r.t : 9) }); todo.push(...p.recoge()); } return { p, r, s: todo }; }
-test('el golpe rojo avisa casi un segundo, solo lo usan el Veterano y el Campeón, y ni la guardia ni la parada lo frenan', () => {
-  assert.ok(cuando(ATAQUES.rojo.curva, ATAQUES.rojo.golpes[0].desde) >= .85); assert.deepEqual(Object.entries(FICHAS).filter(([, f]) => f.ataques.some(([n]) => ATAQUES[n].rojo)).map(([n]) => n), ['veterano', 'campeon']);
+test('el golpe rojo avisa casi un segundo, solo lo usan el Veterano y los jefes, y ni la guardia ni la parada lo frenan', () => {
+  assert.ok(cuando(ATAQUES.rojo.curva, ATAQUES.rojo.golpes[0].desde) >= .85); assert.deepEqual(Object.entries(FICHAS).filter(([, f]) => f.ataques.some(([n]) => ATAQUES[n].rojo)).map(([n]) => n), ['veterano', 'campeon', 'kitsune']); assert.ok(cuando(ATAQUES.luna.curva, ATAQUES.luna.golpes[0].desde) >= .85);
   for (const orden of [() => ({ guardia: true }), (_: unknown, falta: number) => ({ guardia: falta < .1 })]) { const { p, s } = roja(orden); assert.ok(s.some(x => x.tipo === 'aviso' && x.rojo)); assert.ok(!s.some(x => x.tipo === 'parada' || x.tipo === 'bloqueo')); assert.ok(p.yo.vida < p.yo.vidaMax); }
 });
 test('esquivar bien el golpe rojo abre al rival; irse antes de tiempo, no', () => {
@@ -151,3 +151,27 @@ test('el barrido entra por debajo de la guardia y el puño no', () => {
   const prueba = (n: string) => { const { p, r } = duelo(1.2, 'veterano'); Object.assign(r, { estado: 'guardia', t: 0, dura: 9 }); (p as unknown as { empieza(l: unknown, n: string): void }).empieza(p.yo, n); return corre(p, .6).map(s => s.tipo); };
   assert.ok(prueba('puno1').includes('bloqueo')); const b = prueba('barrido'); assert.ok(b.includes('golpe')); assert.ok(!b.includes('bloqueo'));
 });
+
+// ------------------------------------------------------------------ Kitsune, el jefe de la última oleada
+function zorro(d = 3) { const { p, r } = duelo(d, 'campeon'); Object.assign(r, { tipo: 'kitsune', vida: FICHAS.kitsune.vida, vidaMax: FICHAS.kitsune.vida }); return { p, r }; }
+test('Kitsune cierra la arena, a solas, y antes se recupera toda la vida', () => {
+  assert.deepEqual(OLEADAS.at(-1), ['kitsune']); const p = new Partida(5); corre(p, 1.5); p.oleada = OLEADAS.length - 1; p.yo.vida = 10; for (const r of p.rivales) { r.vida = 0; r.estado = 'muerto'; } corre(p, 3);
+  assert.equal(p.oleada, OLEADAS.length); assert.deepEqual(p.vivos().map(r => r.tipo), ['kitsune']); assert.equal(p.yo.vida, p.yo.vidaMax);
+});
+test('Kitsune se enfurece una sola vez, a media vida, y ningún golpe suyo hiere más de lo anunciado', () => {
+  const { p, r } = zorro(1.4); r.vida = r.vidaMax / 2 + 5; const s = corre(p, 3, t => ({ ligero: Math.round(t / DT) % 12 === 0 })); assert.ok(r.furia); assert.equal(s.filter(x => x.tipo === 'furia').length, 1); r.vida = 40; corre(p, .5); assert.equal(corre(p, .5, una('ligero')).filter(x => x.tipo === 'furia').length, 0);
+  for (const [n] of [...FICHAS.kitsune.ataques, ...FICHAS.kitsune.furia!.ataques]) { const b = zorro(2); b.r.quiere = n; b.p.yo.vida = b.p.yo.vidaMax = 900; const g: Suceso[] = []; for (let i = 0, ya = false; i < 5 / DT; i++) { b.p.paso(DT, quieto()); g.push(...b.p.recoge().filter(x => x.tipo === 'golpe')); if (b.r.ataque) ya = true; else if (ya) break; } assert.ok(g.length >= 1 && g.length <= ATAQUES[n].golpes.length, `${n}: ${g.length}`); }
+});
+test('Kitsune salta de lejos sobre el jugador, no le hace rodar solo, y se puede parar o esquivar', () => {
+  const salta = (orden: (falta: number) => Partial<Orden>) => { const { p, r } = zorro(6.4); r.quiere = 'acecho'; let alto = 0; const s: Suceso[] = []; for (let i = 0; i < 2.2 / DT; i++) { const a = r.ataque; p.paso(DT, { ...quieto(), ...orden(a ? cuando(a.curva, a.golpes[0].desde) - r.t : 9) }); alto = Math.max(alto, r.y); s.push(...p.recoge()); } return { p, r, s, alto }; };
+  const a = salta(() => ({})); assert.ok(a.alto > 2.2 && a.alto < 2.7); assert.ok(a.s.some(x => x.tipo === 'golpe' && x.a === a.p.yo.id)); assert.ok(!a.s.some(x => x.tipo === 'rueda')); assert.deepEqual(a.s.filter(x => x.tipo === 'salta' || x.tipo === 'cae').map(x => x.tipo), ['salta', 'cae']); assert.equal(a.r.y, 0);
+  const b = salta(f => ({ guardia: f < .1 })); assert.ok(b.s.some(x => x.tipo === 'parada')); assert.equal(b.p.yo.vida, b.p.yo.vidaMax);
+  let ya = false; const c = salta(f => { const si = !ya && f < .14; ya ||= si; return { esquivar: si, mx: si ? 1 : 0 }; }); assert.equal(c.p.yo.vida, c.p.yo.vidaMax);
+});
+test('Kitsune aguanta un remate, y su media luna roja solo se libra esquivando', () => {
+  const { p, r } = zorro(1.5); r.temple = FICHAS.kitsune.temple - 1; para(p, r, 'danza', 1.1); assert.equal(r.estado, 'rendido'); corre(p, .5); const antes = r.vida; corre(p, 2.4, una('fuerte')); assert.notEqual(r.estado, 'muerto'); assert.ok(antes - r.vida >= 150);
+  const b = zorro(2.4); b.r.quiere = 'luna'; assert.ok(corre(b.p, 2, () => ({ guardia: true })).some(x => x.tipo === 'golpe' && x.a === b.p.yo.id));
+  const c = zorro(2.4); c.r.quiere = 'luna'; let ya = false; const s: Suceso[] = []; for (let i = 0; i < 2.4 / DT; i++) { const a = c.r.ataque, si = !ya && !!a && cuando(a.curva, a.golpes[0].desde) - c.r.t < .14; ya ||= si; c.p.paso(DT, { ...quieto(), esquivar: si, mx: si ? 1 : 0 }); s.push(...c.p.recoge()); } assert.equal(c.p.yo.vida, c.p.yo.vidaMax); assert.ok(s.some(x => x.tipo === 'abierto'));
+});
+
+// ---------------------------------------------------------------- el especial (Ñ)

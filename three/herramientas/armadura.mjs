@@ -1,4 +1,4 @@
-// Copia ligera de una armadura para el combate: npm run armadura -- ronin   ->   ../salida/web/ronin.glb   (también shinobi, el traje de los rivales)
+// Copia ligera de una armadura para el combate: npm run armadura -- ronin   ->   ../salida/web/ronin.glb   (también shinobi, el traje de los rivales, y kitsune, el jefe final)
 // Una malla por material, menos triángulos y texturas de 2048. Sin la katana de la mano, que el combate pone aparte.
 import { statSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
@@ -13,7 +13,9 @@ const nombre = process.argv[2] ?? 'ronin', salida = resolve(import.meta.dirname,
 /** parte de los triángulos que se conserva y error máximo, respecto al tamaño de la malla; las luces son finas y se tocan poco */
 const DEJA = { neon: [.6, .0006], traje: [.5, .002], tela: [.45, .002], mimbre: [.5, .002] }, NORMAL = [.4, .002];
 /** el traje de los rivales sale varias veces a la vez: más ligero */
-const LIGERO = { shinobi: { placa: [.24, .003], cuerda: [.22, .004], tela: [.28, .003], traje: [.30, .003], mecanismo: [.22, .004], cuero: [.50, .002], piel: [.60, .002], cinta: [.70, .002] } }[nombre] ?? {};
+const LIGERO = { shinobi: { placa: [.24, .003], cuerda: [.22, .004], tela: [.28, .003], traje: [.30, .003], mecanismo: [.22, .004], cuero: [.50, .002], piel: [.60, .002], cinta: [.70, .002] },
+  // el jefe sale solo: puede llevar más detalle, sobre todo en la máscara y en sus trazos
+  kitsune: { pintura: [.8, .0008], porcelana: [.45, .0008], traje: [.30, .003], pelo: [.40, .002], carmin: [.32, .002], cuerda: [.35, .002], tela: [.50, .0010] } }[nombre] ?? {};
 await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions([EXTMeshoptCompression, EXTTextureWebP]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
 const doc = await io.read(de), raiz = doc.getRoot(), piel = raiz.listSkins()[0], grupos = new Map();

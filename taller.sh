@@ -4,7 +4,7 @@
 #   sh taller.sh personaje <nombre> [...]     cuerpo, esqueleto y animaciones (blender/scripts/personaje.py)
 #   sh taller.sh arena <nombre> [...]         arena de combate (blender/scripts/arena.py)
 #   sh taller.sh arma <nombre> [...]          katana (blender/scripts/arma.py)
-#   sh taller.sh armadura <nombre> [...]      armadura a medida del cuerpo; --diseno ronin o shinobi (blender/scripts/armadura.py)
+#   sh taller.sh armadura <nombre> [...]      armadura a medida del cuerpo; --diseno ronin, shinobi o kitsune (blender/scripts/armadura.py)
 #   sh taller.sh taller <script> [...]        un script del taller, por ejemplo: taller mazmorra losas
 #   sh taller.sh senda                        calzada y puerta del abismo
 #   sh taller.sh ocaso                        coliseo circular de pruebas y copia para la web

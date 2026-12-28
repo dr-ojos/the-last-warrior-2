@@ -48,7 +48,7 @@ export class Travesia extends Partida {
         this.etapa='arena';
         this.aguante=this.aguanteMax;
         this.yo.vida=this.yo.vidaMax;
-        // El centinela no cuenta para las bajas de las cinco oleadas.
+        // El centinela no cuenta para las bajas de las seis oleadas.
         this.bajas=0;
       }
     }
