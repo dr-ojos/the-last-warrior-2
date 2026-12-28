@@ -123,7 +123,7 @@ Tiempos calculados con las curvas de `three/src/combate/reglas.ts`.
 
 ## 6. Propuesta, por orden
 
-Hechos el 27-12-2026: 1, 2, 3, 4 y 5. El resto espera a que el usuario lo pida.
+Hechos el 27-12-2026: del 1 al 6. El resto espera a que el usuario lo pida.
 
 1. **Duelo de paradas.** Cada parada llena el desequilibrio del rival y él sigue su serie. Al llenarse, queda rendido. Series de 2 a 4 golpes con separaciones desiguales de 0,7–1,2 s.
 2. **Ejecución.** Sobre un rival rendido: cámara baja y cercana, 0,5 s casi quieto, tajo y vuelta. 1,3 s en total.

@@ -9,6 +9,12 @@ ASPECTO = dict(
     cuero=((.020, .0165, .024), .10, .46, (.085, .070, .090), (330, .22), 'cuero'), tela=((.018, .0145, .027), 0., .86, (.030, .025, .042), (900, .10), 'tela'),
     mimbre=((.034, .027, .038), 0., .62, (.115, .090, .105), (260, .25), 'mimbre'), traje=((.0065, .0065, .010), .15, .55, (.012, .012, .018), (700, .06), 'traje'), acero=((.030, .20, .21), .9, .16, (.4, .7, .7), (300, .02), None))
 
+ASPECTO.update(piel=((.42, .235, .150), 0., .55, (.46, .27, .18), (300, .05), None), cuerda=((.190, .172, .130), 0., .85, (.30, .275, .21), (500, .20), 'cuerda'), cinta=((.135, .030, .012), 0., .80, (.22, .06, .03), (700, .10), None))
+# el enemigo: laca granate gastada, telas azul noche y cáñamo
+ASPECTOS = dict(ronin={}, shinobi=dict(
+    placa=((.046, .016, .018), .10, .36, (.17, .105, .095), (420, .06), 'laca'), mecanismo=((.050, .046, .046), .70, .42, (.24, .22, .21), (600, .07), None), cuero=((.050, .026, .021), .05, .42, (.19, .13, .10), (330, .20), 'cuero'),
+    tela=((.0125, .0150, .0245), 0., .88, (.034, .038, .052), (900, .10), 'tela'), traje=((.0100, .0120, .0190), 0., .80, (.022, .025, .036), (700, .06), 'traje')))
+
 def lineal(hexa): c = [int(hexa[i:i + 2], 16) / 255 for i in (0, 2, 4)]; return tuple(x / 12.92 if x <= .04045 else ((x + .055) / 1.055)**2.4 for x in c)
 class Nodos:
     def __init__(s, arbol): s.t = arbol
@@ -38,6 +44,9 @@ def material_rico(nombre):
             v = N('TexVoronoi', {'Vector': pos, 'Scale': 26.}, sale=0, feature='F1', distance='MANHATTAN'); dibujo = N.rampa(N.mate('SINE', N.mate('MULTIPLY', v, 42.)), .55, .8, 0, .32); claro = N.mezcla(dibujo, claro, (.020, .042, .055, 1))
     if trama == 'mimbre':
         x = N('SeparateXYZ', {0: pos}); sep = x.node.outputs; ang = N.mate('ARCTAN2', sep[1], sep[0]); r = N.mate('SQRT', N.mate('ADD', N.mate('MULTIPLY', sep[0], sep[0]), N.mate('MULTIPLY', sep[1], sep[1]))); tiras = N.mate('MULTIPLY', N.mate('SINE', N.mate('MULTIPLY', ang, 176.)), N.mate('SINE', N.mate('MULTIPLY', r, 620.))); relieve = N.mate('ADD', relieve, N.mate('MULTIPLY', tiras, .55)); claro = N.mezcla(N.rampa(tiras, -.5, .8, 0, .55), claro, (*[v * 2.3 for v in base], 1))
+    if trama == 'cuerda': x = N('SeparateXYZ', {0: pos}); sep = x.node.outputs; hebra = N.mate('SINE', N.mate('MULTIPLY', N.mate('ADD', N.mate('ADD', sep[0], sep[1]), sep[2]), 760.)); relieve = N.mate('ADD', relieve, N.mate('MULTIPLY', hebra, .45)); claro = N.mezcla(N.rampa(hebra, -.9, .3, .55, 0.), claro, (*[v * .42 for v in base], 1))
+    if trama == 'laca':                                    # pinceladas verticales de brillo y arañazos claros, como en la lámina
+        veta = N('TexNoise', {'Vector': N('Mapping', {'Vector': pos, 'Scale': (150, 150, 9)}), 'Scale': 1., 'Detail': 3.}); claro = N.mezcla(N.rampa(veta, .48, .85, 0, .20), claro, (*canto, 1)); claro = N.mezcla(N.mate('MULTIPLY', N.mate('MULTIPLY', arana, N.rampa(mancha, .50, .68)), .55), claro, (*canto, 1)); relieve = N.mate('ADD', relieve, N.mate('MULTIPLY', arana, -.12))
     if trama == 'cuero': g = N('TexVoronoi', {'Vector': pos, 'Scale': 420.}, feature='DISTANCE_TO_EDGE'); relieve = N.mate('ADD', relieve, N.mate('MULTIPLY', N.rampa(g, 0, .12), .16))
     gasta = N.mate('MULTIPLY', filo, N.rampa(mancha, .28, .60, .35, 1.)); color = N.mezcla(gasta, claro, (*canto, 1))
     if metal > .3: color = N.mezcla(N.mate('MULTIPLY', arana, .35), color, (*canto, 1)); relieve = N.mate('ADD', relieve, N.mate('MULTIPLY', arana, -.10))
@@ -127,7 +136,8 @@ def exporta(base, obs, anima, imagen='JPEG'):
     solo(*obs); bpy.ops.export_scene.gltf(filepath=base + '.glb', use_selection=True, export_animations=anima, **(dict(export_animation_mode='NLA_TRACKS', export_force_sampling=False) if anima else {}), export_def_bones=False, export_image_format=imagen, export_image_quality=88, export_tangents=False)
     bpy.ops.export_scene.fbx(filepath=base + '.fbx', use_selection=True, object_types={'ARMATURE', 'MESH'}, add_leaf_bones=False, mesh_smooth_type='FACE', path_mode='COPY', embed_textures=True, bake_anim=anima, bake_anim_use_all_actions=False, bake_anim_use_nla_strips=True, primary_bone_axis='Y', secondary_bone_axis='X', axis_forward='-Z', axis_up='Y')
 def termina(a, raiz, O, K, cuerpo, rig, reloj):
-    color = lineal(a.color); ASPECTO['acero'] = (tuple(.012 + .22 * x for x in color), *ASPECTO['acero'][1:]); nombres = O.cuerpo.nombres; mats, ricos = [], {}
+    for m in cuerpo.data.materials: m.name = 'base_' + m.name              # deja libres los nombres de MAT
+    color = lineal(a.color); ASPECTO.update(ASPECTOS[a.diseno]); ASPECTO['acero'] = (tuple(.012 + .22 * x for x in color), *ASPECTO['acero'][1:]); nombres = O.cuerpo.nombres; mats, ricos = [], {}
     for n in MAT:
         if n == 'neon': m = material_luz(n, color, 3.2)
         elif n == 'neon_hoja': m = material_luz(n, color, 3.0)
@@ -137,25 +147,32 @@ def termina(a, raiz, O, K, cuerpo, rig, reloj):
     esc = bpy.context.scene; col = bpy.data.collections.new('Armadura'); esc.collection.children.link(col); base = bpy.data.collections.new('Cuerpo_base'); esc.collection.children.link(base)
     for c in list(cuerpo.users_collection): c.objects.unlink(cuerpo)
     base.objects.link(cuerpo); cuerpo.hide_render = True; cuerpo.hide_viewport = True; esc.frame_set(0)
-    rig.data.pose_position = 'REST'; o, grupos = malla('todo', O.piezas, mats, nombres, col); alisa(o); k, _ = malla('katana_neon', K.piezas, mats, nombres, col); k.vertex_groups.clear(); alisa(k); k.location = (0, 5, 0)
+    rig.data.pose_position = 'REST'; o, grupos = malla('todo', O.piezas, mats, nombres, col); alisa(o); k = None
+    if K: k, _ = malla('katana_neon', K.piezas, mats, nombres, col); k.vertex_groups.clear(); alisa(k); k.location = (0, 5, 0)
     arm, per, armas = (os.path.join(a.salida, x) for x in ('armaduras', 'personajes', 'armas')); [os.makedirs(x, exist_ok=True) for x in (arm, per, armas)]
     if not a.sin_hornear:
-        solo(o); k.data.attributes.remove(k.data.attributes['pieza']); desdobla(o, mats); print(f'DESDOBLADO {time.time() - reloj:.0f} s'); im = hornea(o, ricos, a.textura, os.path.join(arm, a.nombre + '_texturas'), a.nombre)
+        solo(o)
+        if k: k.data.attributes.remove(k.data.attributes['pieza'])
+        desdobla(o, mats); print(f'DESDOBLADO {time.time() - reloj:.0f} s'); im = hornea(o, ricos, a.textura, os.path.join(arm, a.nombre + '_texturas'), a.nombre)
         for m in mats:
             if m.name in ricos: material_final(m, im)
     obs = separa(o, grupos, col)
     for x in obs: x.parent = rig; q = x.modifiers.new('esqueleto', 'ARMATURE'); q.object = rig
     rig.name = a.nombre + '_rig'; rig.data.pose_position = 'POSE'; b = os.path.join(arm, a.nombre)
-    if a.sin_hornear: bpy.data.objects.remove(k); bpy.ops.wm.save_as_mainfile(filepath=b + '_prueba.blend', compress=True); print(f'ARMADURA de prueba en {b}_prueba.blend, {time.time() - reloj:.0f} s'); return
+    if a.sin_hornear:
+        if k: bpy.data.objects.remove(k)
+        bpy.ops.wm.save_as_mainfile(filepath=b + '_prueba.blend', compress=True); print(f'ARMADURA de prueba en {b}_prueba.blend, {time.time() - reloj:.0f} s'); return
     termina_archivos(a, b, per, armas, arm, obs, k, im, rig, cuerpo, reloj)
 def termina_archivos(a, b, per, armas, arm, obs, k, im, rig, cuerpo, reloj):
     for i in im.values(): i.pack()
-    deshaz = luces_de_juego(lineal(a.color)); k.location = (0, 0, 0); bk = os.path.join(armas, 'katana_neon' if a.nombre == 'ronin' else a.nombre + '_katana'); solo(k); bpy.ops.export_scene.gltf(filepath=bk + '.glb', use_selection=True, export_animations=False, export_image_format='NONE'); bpy.ops.export_scene.fbx(filepath=bk + '.fbx', use_selection=True, object_types={'MESH'}, mesh_smooth_type='FACE', bake_anim=False, axis_forward='-Z', axis_up='Y')
-    bpy.data.objects.remove(k)
+    deshaz = luces_de_juego(lineal(a.color)); bk = os.path.join(armas, 'katana_neon' if a.nombre == 'ronin' else a.nombre + '_katana')
+    if k: k.location = (0, 0, 0); solo(k); bpy.ops.export_scene.gltf(filepath=bk + '.glb', use_selection=True, export_animations=False, export_image_format='NONE'); bpy.ops.export_scene.fbx(filepath=bk + '.fbx', use_selection=True, object_types={'MESH'}, mesh_smooth_type='FACE', bake_anim=False, axis_forward='-Z', axis_up='Y')
+    hay_katana = bool(k)
+    if k: bpy.data.objects.remove(k)
     for o in obs: o.asset_mark(); o.asset_data.description = f'Pieza de la armadura {a.nombre}'
     exporta(b, [rig] + obs, False); bp = os.path.join(per, a.nombre); exporta(bp, [rig] + obs, True)
     deshaz()
     for x in obs: x.select_set(False)
     bpy.ops.wm.save_as_mainfile(filepath=b + '.blend', compress=True)
     tri = {o.name: sum(len(f.vertices) - 2 for f in o.data.polygons) for o in obs}; print(f'ARMADURA {a.nombre}: {len(obs)} piezas, {sum(tri.values())} triángulos, {time.time() - reloj:.0f} s'); print('PIEZAS ' + ', '.join(f'{n} {t}' for n, t in tri.items()))
-    for f in [b + '.blend', b + '.glb', b + '.fbx', bp + '.glb', bp + '.fbx', bk + '.glb', bk + '.fbx']: print(f'  {f}  {os.path.getsize(f) / 1e6:.1f} MB')
+    for f in [b + '.blend', b + '.glb', b + '.fbx', bp + '.glb', bp + '.fbx', bk + '.glb', bk + '.fbx'][:None if hay_katana else -2]: print(f'  {f}  {os.path.getsize(f) / 1e6:.1f} MB')

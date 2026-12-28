@@ -1,7 +1,7 @@
 // Barras, avisos y pantallas. Todo es HTML encima del lienzo.
 import * as THREE from 'three';
 import type { Figura } from './figura';
-import { FICHAS, MEJORAS, OLEADAS, type Mejora, type Partida } from './reglas';
+import { FICHAS, OLEADAS, type Partida } from './reglas';
 
 const $ = (id: string) => document.getElementById(id)!;
 function texto(id: string, valor: string) {
@@ -18,7 +18,6 @@ export class Interfaz {
     const yo = p.yo, x = yo.vida / yo.vidaMax, baja = (r: number, m: number) => r > m ? Math.max(m, r - dt * .45) : m; this.resto = baja(this.resto, x);
     $('vida').style.transform = `scaleX(${x})`; $('vida-resto').style.transform = `scaleX(${this.resto})`; $('aguante').style.transform = `scaleX(${p.aguante / p.aguanteMax})`; $('estado').classList.toggle('grave', x < .3 && x > 0); $('estado').classList.toggle('sin-aire', p.aguante <= 0);
     texto('vida-n', `${Math.ceil(yo.vida)} / ${yo.vidaMax}`);
-    texto('nivel', `Nivel ${p.nivel}`);
     texto('oleada', p.oleada ? `Oleada ${p.oleada} de ${OLEADAS.length}` : '');
     const jefe = p.rivales.find(r => r.tipo === 'campeon'); $('jefe').hidden = !jefe || jefe.estado === 'muerto' && jefe.t > 2; if (jefe) { this.restoJefe = baja(this.restoJefe, jefe.vida / jefe.vidaMax); $('jefe-vida').style.transform = `scaleX(${jefe.vida / jefe.vidaMax})`; $('jefe-resto').style.transform = `scaleX(${this.restoJefe})`; }
     if (jefe) $('jefe-temple').style.transform = `scaleX(${jefe.estado === 'rendido' ? 1 - jefe.t / jefe.dura : jefe.estado === 'rematado' ? 0 : jefe.temple / FICHAS.campeon.temple})`;
@@ -36,9 +35,6 @@ export class Interfaz {
   }
   cifra(x: number, y: number, z: number, texto: string, clase = '') { this.cifras.push({ n: nodo('cifra ' + clase, $('rivales'), texto), p: new THREE.Vector3(x + (Math.random() - .5) * .3, y, z + (Math.random() - .5) * .3), t: 0 }); }
   anuncia(titulo: string, texto = '', dura = 2) { $('aviso').replaceChildren(); nodo('grande', $('aviso'), titulo); if (texto) nodo('chico', $('aviso'), texto); $('aviso').classList.add('ve'); this.aviso = dura; }
-  ofrece(p: Partida, elige: (m: Mejora) => void) {
-    $('cartas').replaceChildren(...p.ofertas.map((m, i) => { const b = document.createElement('button'); b.className = 'carta'; const n = p.tiene(m); for (const [c, t] of [['tecla', String(i + 1)], ['titulo', MEJORAS[m].titulo + (n ? ` ${'I'.repeat(n + 1)}` : '')], ['texto', MEJORAS[m].texto]]) { const s = document.createElement('span'); s.className = c; s.textContent = t; b.append(s); } b.onclick = () => elige(m); return b; })); this.pantalla('mejora'); $('cartas').querySelector('button')?.focus();
-  }
-  pantalla(cual?: 'inicio' | 'mejora' | 'fin' | 'pausa') { for (const s of ['inicio', 'mejora', 'fin', 'pausa']) $(s).hidden = s !== cual; document.body.classList.toggle('en-pantalla', !!cual); }
+  pantalla(cual?: 'inicio' | 'fin' | 'pausa') { for (const s of ['inicio', 'fin', 'pausa']) $(s).hidden = s !== cual; document.body.classList.toggle('en-pantalla', !!cual); }
   fin(gana: boolean, p: Partida) { $('fin-titulo').textContent = gana ? 'Último en pie' : 'Has caído'; $('fin-texto').textContent = gana ? `Has vencido al Campeón en ${Math.floor(p.tiempo / 60)} min ${Math.round(p.tiempo % 60)} s, con ${Math.ceil(p.yo.vida)} de vida.` : `Llegaste a la oleada ${p.oleada} de ${OLEADAS.length} y venciste a ${p.bajas} ${p.bajas === 1 ? 'rival' : 'rivales'}.`; this.pantalla('fin'); $('otra').focus(); }
 }

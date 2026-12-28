@@ -1,5 +1,5 @@
 // El cuerpo de cada luchador, con su espada, tinta de anime y las animaciones que mandan las reglas.
-// Los rivales son copias del guerrero base. El jugador lleva encima la armadura de ronin, que comparte su esqueleto.
+// El jugador lleva la armadura de ronin y los rivales el traje de shinobi. Los dos comparten el esqueleto del guerrero base, que pone las animaciones.
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
@@ -9,17 +9,28 @@ import guerreroUrl from '../../../salida/personajes/guerrero.glb?url';
 import katanaUrl from '../../../salida/armas/katana.glb?url';
 import neonUrl from '../../../salida/armas/katana_neon.glb?url';
 import roninUrl from '../../../salida/web/ronin.glb?url';
+import shinobiUrl from '../../../salida/web/shinobi.glb?url';
 import { Cuerpo, Movimientos } from './cuerpo';
 import { cortaFalda, Falda, type Patron } from './falda';
+import { MARCIALES, marciales } from './marcial';
+import { RaizDeFigura } from './pose';
 import { Ala, mideSombrero } from './sombrero';
-import { ATAQUES, FICHAS, giroCorto, type Luchador, type Tipo } from './reglas';
+import { ATAQUES, FICHAS, giroCorto, type Arma, type Luchador, type Tipo } from './reglas';
 
 const TINTA = new THREE.Color('#0a0a12'), PELIGRO = new THREE.Color('#ff0f1f'), BRASA = new THREE.Color('#2a0004');
-const TRAJE: Record<Tipo, string> = { guerrero: '#1d2b4a', recluta: '#7a3b24', veterano: '#5b6470', campeon: '#6d1020' };
 /** Armadura: por cuánto se multiplica el color horneado (el metal es casi negro porque vive de reflejos, y aquí no los hay), filo de luz que recoge y color liso para la katana, que no lleva texturas. */
 const ARMADURA: Record<string, [[number, number, number], number, string]> = {
   placa: [[1.7, 1.75, 2], .9, '#262a38'], mecanismo: [[2.3, 2.3, 2.7], .6, '#33303c'], cuero: [[2.9, 2.7, 3.3], .5, '#2c2530'], tela: [[2.7, 2.6, 3.6], .4, '#2b2638'],
   mimbre: [[2, 1.9, 2.1], .4, '#4a4248'], traje: [[5, 5, 5.5], .5, '#15151d'], acero: [[1, 1, 1], .9, '#8fb4c4']
+};
+/** Traje de los rivales: lo mismo, y encima un tinte por rango para distinguirlos de lejos. El recluta lleva los colores de la lámina, el veterano acero y azul, y el Campeón rojo sangre y oro. */
+const SHINOBI: typeof ARMADURA = {
+  placa: [[1.4, 1.9, 2.1], .8, '#5a2a2c'], mecanismo: [[3, 3, 3], .7, '#6d6766'], cuero: [[2.7, 2.7, 2.7], .5, '#5c3b30'], tela: [[3.3, 3.0, 2.6], .45, '#262b3c'],
+  traje: [[3.3, 3.0, 2.6], .4, '#1f2433'], piel: [[1.25, 1.2, 1.15], .3, '#c98f6b'], cuerda: [[1.9, 1.9, 1.9], .4, '#a99f86'], cinta: [[2.4, 2.4, 2.4], .4, '#a0441f']
+};
+const TINTE: Partial<Record<Tipo, Record<string, [number, number, number]>>> = {
+  veterano: { placa: [.80, 2.35, 3.7], cuero: [.42, 1.0, 1.9], cinta: [.30, 1.9, 6.5], tela: [.85, .95, 1.05] },
+  campeon: { placa: [3.7, .72, .75], cuero: [1.1, .5, .5], cinta: [2.1, 4.6, 2.2], tela: [.50, .42, .40], traje: [.55, .5, .5], cuerda: [1.35, .98, .40], mecanismo: [2.3, 1.7, .8] }
 };
 /** El neón va sin luz ni corrección de tono: con ella el turquesa se lava a blanco. */
 const NEON = '#1fe6d2';
@@ -62,16 +73,28 @@ export function contorno(grueso: number, engorda = { value: 1 }) {
   m.customProgramCacheKey = () => 'contorno' + grueso; return m;
 }
 
-/** Por dónde pasa la hoja en un golpe, en metros y respecto a los pies del luchador. */
-export interface Camino { desde: number; hasta: number; mano: THREE.Vector3[]; punta: THREE.Vector3[] }
+/** Por dónde pasa la hoja, el puño o el pie en un golpe, en metros y respecto a los pies del luchador. */
+export interface Camino { desde: number; hasta: number; mano: THREE.Vector3[]; punta: THREE.Vector3[]; /** ancho de la estela, si no es la de la espada */ ancho?: number; /** segunda estela, enroscada con la primera */ otra?: Camino }
+/** de qué hueso a qué hueso va el arma del cuerpo, cuánto sobresale y qué ancho de estela deja */
+const PEGA: Record<Arma, [string, string, number, number]> = { puno_l: ['lowerarm_l', 'middle_01_l', .05, .26], puno_r: ['lowerarm_r', 'middle_01_r', .05, .26], pie_l: ['calf_l', 'ball_l', .07, .44], pie_r: ['calf_r', 'ball_r', .07, .44] };
+
+// Sin descarte por cámara Three.js sigue pidiendo un centro para ordenar.
+// Las piezas opacas y la tinta pueden compartir la esfera de la geometría
+// sin deformar todos los vértices en CPU al aparecer cada luchador.
+function preparaPiel(piel: THREE.SkinnedMesh) {
+  piel.frustumCulled = false;
+  const g = piel.geometry;
+  if (!g.boundingSphere) g.computeBoundingSphere();
+  piel.boundingSphere = g.boundingSphere!.clone();
+}
 
 export class Taller {
   readonly caminos = new Map<string, Camino[]>(); readonly clips = new Map<string, THREE.AnimationClip>();
-  private cuerpo: THREE.Group; private katana: THREE.Object3D; private ronin: THREE.Group; private neon: THREE.Object3D; /** cómo cuelga la tela de la armadura */ readonly patron?: Patron; private agarre = new THREE.Matrix4(); readonly movimientos: Movimientos;
-  private constructor(cuerpo: THREE.Group, clips: THREE.AnimationClip[], katana: THREE.Object3D, ronin: THREE.Group, neon: THREE.Object3D) { this.cuerpo = cuerpo; this.katana = katana; this.ronin = ronin; this.neon = neon; clips.forEach(c => this.clips.set(c.name, c)); this.patron = cortaFalda(ronin); this.empuna(); this.mide(); this.movimientos = new Movimientos(clone(cuerpo), clips); }
+  private cuerpo: THREE.Group; private katana: THREE.Object3D; private ronin: THREE.Group; private shinobi: THREE.Group; private neon: THREE.Object3D; /** cómo cuelga la tela de cada traje */ readonly patrones: { yo?: Patron; rival?: Patron }; private agarre = new THREE.Matrix4(); readonly movimientos: Movimientos;
+  private constructor(cuerpo: THREE.Group, clips: THREE.AnimationClip[], katana: THREE.Object3D, ronin: THREE.Group, neon: THREE.Object3D, shinobi: THREE.Group) { this.cuerpo = cuerpo; this.katana = katana; this.ronin = ronin; this.neon = neon; this.shinobi = shinobi; clips.forEach(c => this.clips.set(c.name, c)); this.patrones = { yo: cortaFalda(ronin), rival: cortaFalda(shinobi) }; this.empuna(); this.mide(); this.movimientos = new Movimientos(clone(cuerpo), clips); }
   static async abre() {
-    const c = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), [g, k, r, n] = await Promise.all([guerreroUrl, katanaUrl, roninUrl, neonUrl].map(u => c.loadAsync(u)));
-    return new Taller(g.scene, g.animations, k.scene, r.scene, n.scene);
+    const c = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), [g, k, r, n, s] = await Promise.all([guerreroUrl, katanaUrl, roninUrl, neonUrl, shinobiUrl].map(u => c.loadAsync(u)));
+    return new Taller(g.scene, [...g.animations, ...marciales(g.scene, g.animations)], k.scene, r.scene, n.scene, s.scene);
   }
   /** Coloca la empuñadura en el hueco del puño cerrado: a lo ancho de los nudillos, con el filo hacia donde pega la mano. */
   private empuna() {
@@ -88,11 +111,25 @@ export class Taller {
     for (const [nombre, a] of Object.entries(ATAQUES)) {
       m.stopAllAction(); m.clipAction(this.clips.get(a.clip)!).reset().play();
       this.caminos.set(nombre, a.golpes.map(g => {
+        if (g.con) return this.traza(f, m, g.desde, g.hasta, g.con, a.avance?.[2], g.recto);
         const c: Camino = { desde: g.desde - .09, hasta: g.hasta + .04, mano: [], punta: [] };
         for (let i = 0; i < 56; i++) { m.setTime(c.desde + (c.hasta - c.desde) * i / 55); f.updateMatrixWorld(true); w.multiplyMatrices(mano.matrixWorld, this.agarre); c.mano.push(new THREE.Vector3(0, .15, 0).applyMatrix4(w)); c.punta.push(new THREE.Vector3(0, .85, .01).applyMatrix4(w)); }
         return c;
       }));
     }
+  }
+  /** Estela de un puño o un pie. Si barre, es como la de una hoja; si va recto, dos cintas enroscadas alrededor de su camino. */
+  private traza(f: THREE.Object3D, m: THREE.AnimationMixer, desde: number, hasta: number, con: Arma, avance = 0, derecho = false): Camino {
+    const [de, a, sale, ancho] = PEGA[con], N = 56, V = THREE.Vector3, c: Camino = { desde: Math.max(0, desde - (derecho ? .09 : .13)), hasta: hasta + .04, mano: [], punta: [], ancho }, ejes: THREE.Vector3[] = [];
+    for (let i = 0; i < N; i++) { m.setTime(c.desde + (c.hasta - c.desde) * i / (N - 1)); f.updateMatrixWorld(true); const x = f.getObjectByName(de)!.getWorldPosition(new V()), y = f.getObjectByName(a)!.getWorldPosition(new V()), eje = y.clone().sub(x).normalize(); c.punta.push(y.addScaledVector(eje, sale)); ejes.push(eje); }
+    // solo cuenta el tramo en que avanza: la recogida volvería sobre sus pasos
+    let largo = 0, recto = 0, fin = N - 1; const va = new V(); for (let i = 1; i < N; i++) { va.subVectors(c.punta[i], c.punta[i - 1]); const d = va.length(); largo += d; recto += va.dot(ejes[i]); }
+    if (!derecho && recto / largo < .3) { c.mano = c.punta.map((p, i) => p.clone().sub(ejes[i])); return c; }
+    let lejos = 0; c.punta.forEach((p, i) => { const d = p.distanceTo(c.punta[0]); if (d > lejos + .004) { lejos = d; fin = i; } }); c.hasta = c.desde + (c.hasta - c.desde) * fin / (N - 1);
+    const centro = Array.from({ length: N }, (_, i) => { const x = fin * i / (N - 1), k = Math.min(N - 2, Math.floor(x)); return c.punta[k].clone().lerp(c.punta[k + 1], x - k); }), rumbo = centro[N - 1].clone().sub(centro[0]).normalize(); if (derecho) { const vuela = avance > 2; rumbo.copy(vuela ? new V(0, 0, 1) : ejes[fin]); lejos = vuela ? 1.7 : .8; centro.forEach((p, i) => { p.copy(centro[N - 1]).addScaledVector(rumbo, -lejos * (1 - i / (N - 1))); }); }      // una patada recta la deja a lo largo de la pierna; volando, la deja el cuerpo entero
+    const u = new V(1, 0, 0).addScaledVector(rumbo, -rumbo.x).normalize(), w = new V().crossVectors(rumbo, u), vueltas = Math.min(1.5, .45 + lejos * .5), otra: Camino = { ...c, mano: [], punta: [] };
+    c.punta = []; c.ancho = otra.ancho = ancho * .8; centro.forEach((p, i) => { const s = i / (N - 1), an = s * vueltas * 2 * Math.PI, d = u.clone().multiplyScalar(Math.cos(an)).addScaledVector(w, Math.sin(an)), radio = ancho * (.72 - .42 * s); for (const [k, x] of [[1, c], [-1, otra]] as const) { x.punta.push(p.clone().addScaledVector(d, radio * k)); x.mano.push(p.clone().addScaledVector(d, (radio - 1) * k)); } });
+    c.otra = otra; return c;
   }
   // Un contorno por conjunto compatible, compartido por todas las copias
   // del modelo. La pasada de profundidad usa los mismos vértices sin dilatar.
@@ -127,7 +164,7 @@ export class Taller {
       if (a instanceof THREE.SkinnedMesh) {
         const piel = new THREE.SkinnedMesh(g, tinta);
         piel.bind(a.skeleton, a.bindMatrix);
-        piel.frustumCulled = false;
+        preparaPiel(piel);
         piel.customDepthMaterial = profundidad;
         c = piel;
       } else c = new THREE.Mesh(g, tinta);
@@ -143,51 +180,49 @@ export class Taller {
       a.parent!.add(c);
     }
   }
-  crea(tipo: Tipo) { const yo = tipo === 'guerrero'; return new Figura(this, tipo, clone(yo ? this.ronin : this.cuerpo) as THREE.Group, (yo ? this.neon : this.katana).clone(true), this.agarre); }
+  crea(tipo: Tipo) { const yo = tipo === 'guerrero'; return new Figura(this, tipo, clone(yo ? this.ronin : this.shinobi) as THREE.Group, (yo ? this.neon : this.katana).clone(true), this.agarre); }
 }
 
 export class Figura {
-  private esqueletos: THREE.Skeleton[] = [];
-  readonly raiz = new THREE.Group(); readonly espada = new THREE.Group(); readonly tipo: Tipo; readonly cabeza: THREE.Object3D; readonly pecho: THREE.Object3D;
+  readonly raiz = new RaizDeFigura(); readonly espada = new THREE.Group(); readonly tipo: Tipo; readonly cabeza: THREE.Object3D; readonly pecho: THREE.Object3D;
   destello = 0; aviso = 0; /** golpe rojo: enciende el filo y el contorno */ private rojo = 0; private engorda = { value: 1 }; private lineas: THREE.MeshBasicMaterial[] = []; private acero: THREE.Color[] = []; private giro?: number; readonly cuerpo: Cuerpo; /** aparta la hoja del sombrero, si lo lleva */ readonly ala?: Ala; /** la tela del faldón, si lo lleva */ readonly falda?: Falda; private malla: THREE.Group;
+  /** Al pelear con puños y pies la katana se empuña del revés, con la hoja pegada al antebrazo. `enves`, de 0 a 1. */ private enves = 0; private agarre: THREE.Matrix4; private vuelta = new THREE.Quaternion(); private giroEspada = new THREE.Matrix4(); private base = new THREE.Matrix4();
   private trajes: THREE.MeshToonMaterial[] = []; private filo: THREE.MeshToonMaterial[] = []; private todos: THREE.Material[] = [];
   constructor(taller: Taller, tipo: Tipo, cuerpo: THREE.Group, katana: THREE.Object3D, agarre: THREE.Matrix4) {
-    this.tipo = tipo; this.malla = cuerpo; const linea = contorno(.0052, this.engorda), fina = contorno(.0022, this.engorda), mallas: THREE.Mesh[] = [];
+    this.tipo = tipo; this.malla = cuerpo; this.agarre = agarre; const linea = contorno(.0034, this.engorda), fina = contorno(.0022, this.engorda), tinte = TINTE[tipo] ?? {}, mallas: THREE.Mesh[] = [];
     cuerpo.traverse(o => { if (o instanceof THREE.SkinnedMesh) mallas.push(o); }); const cono = mideSombrero(cuerpo);
-    const armado = tipo === 'guerrero', pieza = (o: THREE.Mesh) => {
-      const de = o.material as THREE.MeshStandardMaterial, luz = de.name.startsWith('neon'), [k, borde, liso] = ARMADURA[de.name] ?? ARMADURA.placa;
-      const m = luz ? new THREE.MeshBasicMaterial({ color: NEON, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -60 /* por delante de la tinta de los surcos */ }) : dibujado(de.map ? new THREE.Color(...k) : liso, { map: de.map, normalMap: de.normalMap, side: de.side }, borde);
+    const yo = tipo === 'guerrero', patron = yo ? taller.patrones.yo : taller.patrones.rival, TABLA = yo ? ARMADURA : SHINOBI, pieza = (o: THREE.Mesh) => {
+      const de = o.material as THREE.MeshStandardMaterial, luz = de.name.startsWith('neon'), [k, borde, liso] = TABLA[de.name] ?? TABLA.placa, c = tinte[de.name] ?? [1, 1, 1];
+      const m = luz ? new THREE.MeshBasicMaterial({ color: NEON, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -60 /* por delante de la tinta de los surcos */ }) : dibujado(de.map ? new THREE.Color(k[0] * c[0], k[1] * c[1], k[2] * c[2]) : liso, { map: de.map, normalMap: de.normalMap, side: de.side }, borde);
       m.name = de.name; o.material = m; o.castShadow = !luz; o.receiveShadow = !luz; this.todos.push(m); if (m instanceof THREE.MeshToonMaterial) this.trajes.push(m); return !luz;
     };
-    if (armado && taller.patron) { this.falda = new Falda(taller.patron, (mallas[0] as THREE.SkinnedMesh).skeleton); for (const o of mallas as THREE.SkinnedMesh[]) o.skeleton = this.falda.esqueleto; }
+    if (patron) { this.falda = new Falda(patron, (mallas[0] as THREE.SkinnedMesh).skeleton); for (const o of mallas as THREE.SkinnedMesh[]) o.skeleton = this.falda.esqueleto; }
     for (const o of mallas as THREE.SkinnedMesh[]) {
       // SkeletonUtils clona el esqueleto por pieza. Si la unión es idéntica,
       // toda la armadura y su tinta pueden leer una sola textura de huesos.
-      const propio = o.skeleton;
-      const comun = this.esqueletos.find(s => s.bones.length === propio.bones.length &&
-        s.bones.every((h, i) => h === propio.bones[i] && s.boneInverses[i].equals(propio.boneInverses[i])));
-      if (comun) o.skeleton = comun;
-      else this.esqueletos.push(propio);
-      o.frustumCulled = false;
-      if (armado) { pieza(o); continue; }
-      const piel = (o.material as THREE.Material).name.startsWith('piel');
-      const m = dibujado(piel ? '#c98f6b' : TRAJE[tipo]);
-      o.material = m; this.trajes.push(m); o.castShadow = o.receiveShadow = true;
+      o.skeleton = this.raiz.comparte(o.skeleton);
+      preparaPiel(o);
+      pieza(o);
     }
-    taller.entinta(mallas, armado ? fina : linea);
+    taller.entinta(mallas, yo ? fina : linea);
     const COLOR: Record<string, [string, number]> = { acero: ['#8f9bb0', .9], filo: ['#f2f7ff', .6], laton: ['#b98a3c', .5], cordon: ['#1a1c2a', .4], piel_raya: ['#cfc4a4', .3] }, piezas: THREE.Mesh[] = [];
     katana.traverse(o => { if (o instanceof THREE.Mesh) piezas.push(o); });
-    for (const o of piezas) { if (armado) { pieza(o); continue; } const n = (o.material as THREE.Material).name, m = dibujado(COLOR[n]?.[0] ?? '#888', {}, COLOR[n]?.[1] ?? .5); o.material = m; o.castShadow = true; if (n === 'filo' || n === 'acero') { this.filo.push(m); this.acero.push(m.color.clone()); } this.todos.push(m); }
+    for (const o of piezas) { if (yo) { pieza(o); continue; } const n = (o.material as THREE.Material).name, m = dibujado(COLOR[n]?.[0] ?? '#888', {}, COLOR[n]?.[1] ?? .5); o.material = m; o.castShadow = true; if (n === 'filo' || n === 'acero') { this.filo.push(m); this.acero.push(m.color.clone()); } this.todos.push(m); }
     taller.entinta(piezas, fina);
     this.todos.push(...this.trajes, linea, fina); this.lineas.push(linea, fina); this.espada.add(katana); this.espada.matrixAutoUpdate = false; this.espada.matrix.copy(agarre); cuerpo.getObjectByName('hand_r')!.add(this.espada);
     this.cabeza = cuerpo.getObjectByName('head')!; this.pecho = cuerpo.getObjectByName('spine_03')!; this.raiz.add(cuerpo); this.raiz.scale.setScalar(FICHAS[tipo].escala); this.cuerpo = new Cuerpo(taller.movimientos, this.raiz, cuerpo);
+    // la hoja sale por el lado del meñique y vuelve hacia el codo, algo separada del brazo
+    const mano = cuerpo.getObjectByName('hand_r')!, codo = cuerpo.getObjectByName('lowerarm_r')!, piel = mallas[0] as THREE.SkinnedMesh, inversa = (n: string) => piel.skeleton.boneInverses[piel.skeleton.bones.findIndex(h => h.name === n)], brazo = new THREE.Vector3().setFromMatrixPosition(inversa(codo.name).clone().invert()).applyMatrix4(inversa(mano.name)).normalize();
+    const alReves = agarre.clone().invert(); brazo.transformDirection(alReves); const meta = new THREE.Vector3(0, -.62, 0).add(brazo).normalize(); this.vuelta.setFromRotationMatrix(new THREE.Matrix4().makeRotationX(Math.PI)); this.vuelta.premultiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), meta));
     if (cono) this.ala = new Ala(cono, this.cabeza, cuerpo.getObjectByName('hand_r')!, this.espada, agarre);
   }
   /** `mira`: hacia dónde vuelve la cabeza, en el mundo */
   sigue(l: Luchador, dt: number, quieto: boolean, mira?: THREE.Vector3) {
     this.giro = this.giro === undefined ? l.giro : this.giro + giroCorto(l.giro - this.giro) * (1 - Math.exp(-20 * dt)); this.raiz.rotation.y = this.giro; this.raiz.position.set(l.x, l.y, l.z);
     const t = quieto && this.destello > 0 ? .045 : 0; this.malla.position.set((Math.random() - .5) * t, 0, (Math.random() - .5) * t);
-    this.cuerpo.paso(l, dt, FICHAS[this.tipo].escala, mira); this.ala?.paso(dt); this.falda?.paso(dt, this.giro);
+    this.cuerpo.paso(l, dt, FICHAS[this.tipo].escala, mira);
+    const marcial = MARCIALES.has(l.clip) ? 1 : 0; if (this.enves !== marcial) { this.enves += (marcial - this.enves) * (1 - Math.exp(-(marcial ? 26 : 13) * dt)); if (Math.abs(marcial - this.enves) < .003) this.enves = marcial; this.base.copy(this.agarre).multiply(this.giroEspada.makeRotationFromQuaternion(new THREE.Quaternion().slerp(this.vuelta, this.enves))); this.ala?.empuna(this.base); this.espada.matrix.copy(this.base); this.espada.matrixWorldNeedsUpdate = true; }
+    this.ala?.paso(dt); this.falda?.paso(dt, this.giro);
     this.destello = Math.max(0, this.destello - dt * 7); this.aviso = Math.max(0, this.aviso - dt * 1.8); for (const m of this.trajes) m.emissive.setRGB(1, .55, .38).multiplyScalar(this.destello * this.destello * (this.tipo === 'guerrero' ? .09 : .2)); const a = l.estado === 'ataque' ? l.ataque : undefined, arde = a?.rojo && l.tClip < a.golpes[0].hasta ? 1 : 0; this.rojo += (arde - this.rojo) * (1 - Math.exp(-(arde ? 16 : 9) * dt)); if (this.rojo < .004) this.rojo = 0;
     for (const m of this.filo) m.emissive.setRGB(1, .22, .06).multiplyScalar(this.aviso * 1.6 * (1 - this.rojo)).add(new THREE.Color(1.5, 0, .015).multiplyScalar(this.rojo));
     this.filo.forEach((m, i) => m.color.copy(this.acero[i]).lerp(BRASA, this.rojo));
@@ -198,7 +233,7 @@ export class Figura {
   deshace(si: boolean) { for (const m of this.todos) { m.alphaHash = si; m.needsUpdate = true; } }
   suelta() {
     this.raiz.removeFromParent();
-    this.esqueletos.forEach(s => s.dispose());
+    this.raiz.esqueletos.forEach(s => s.dispose());
     this.todos.forEach(m => m.dispose());
   }
 }

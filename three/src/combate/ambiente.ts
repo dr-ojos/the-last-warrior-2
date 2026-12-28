@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { Luchador } from './reglas';
+import { actualizaInstancias } from './instancias';
 
 // Mapa común a la simulación y al material. Cada texel representa 8,2 cm.
 const LADO = 512;
@@ -25,10 +26,15 @@ function humedades() {
   return mapa;
 }
 
+const LADO_MARCAS = 2048;
 function huellas() {
   const c = document.createElement('canvas');
-  c.width = c.height = 2048;
+  c.width = c.height = LADO_MARCAS;
+  // Blanco sobre negro opaco: el rojo conserva exactamente la cobertura.
+  // WebGL copia el lienzo a R8 sin leer los píxeles desde JavaScript.
+  c.getContext('2d', { alpha: false });
   const tex = new THREE.CanvasTexture(c);
+  tex.format = THREE.RedFormat;
   tex.flipY = false;
   tex.anisotropy = 4;
   return tex;
@@ -53,15 +59,21 @@ export class Ambiente {
       const a = (k - 4) * .89759790 + .204;
       return new THREE.Vector4(17.85 * Math.sin(a), 1.73, -17.85 * Math.cos(a), 1);
     }) },
-    humedad: {value:humedades()}, marcas: {value:huellas()},
-    ondas: {value:Array.from({length:8},()=>new THREE.Vector4(0,0,-20,0))}
+    humedad: {value:humedades()}, marcas: {value:huellas()}, hayGrietas: {value:false},
+    ondas: {value:Array.from({length:8},()=>new THREE.Vector4(0,0,-20,0))},
+    // Golpes recientes contra el suelo: sitio, instante y fuerza, y el color de su luz.
+    heridas: {value:Array.from({length:4},()=>new THREE.Vector4(0,0,-20,0))},
+    brillos: {value:Array.from({length:4},()=>new THREE.Color(0))}
   };
   private turno = 0;
-  // El lienzo conserva todas las grietas para restaurar WebGL o reiniciar.
-  // Esta vista solo sirve como origen de la copia parcial, nunca se dibuja.
+  private herida = 0;
+  /** un cuerpo acaba de dar contra las losas */
+  alCaer?: (x:number,z:number)=>void;
+  // Vista del mismo lienzo para las copias parciales y la restauración de WebGL.
   private origen = new THREE.Texture(this.u.marcas.value.image);
-  private cambio = new THREE.Box2();
-  private marcado = false;
+  // El primer dibujo, aún en la carga, copia un píxel negro del lienzo.
+  // Así WebGL prepara la copia parcial y sus consultas de estado antes del primer tajo.
+  private cambio = new THREE.Box2(new THREE.Vector2(0, 0), new THREE.Vector2(1, 1));
   private transcurrido = 0;
   private pasos = new Map<number,{x:number;z:number;estado:string;golpe:boolean;pie:number}>();
   private destello = new THREE.PointLight(0xffb677,0,7,2);
@@ -71,14 +83,17 @@ export class Ambiente {
   }));
   private indice = 0;
   private util = new THREE.Object3D();
-  private color = new THREE.Color();
+  private agua = new THREE.Color(0xbadfff);
+  private cascote = new THREE.Color(0x957b74);
 
   constructor(escena:THREE.Scene, private sol:THREE.DirectionalLight, private ambiente:THREE.HemisphereLight, private rebote:THREE.DirectionalLight) {
     this.restos.frustumCulled=false;
     this.restos.count=0;
     this.restos.castShadow=true;
     // Compilar desde el principio la variante con colores por instancia.
-    this.restos.setColorAt(0,this.color);
+    this.restos.setColorAt(0,this.cascote);
+    this.restos.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.restos.instanceColor!.setUsage(THREE.DynamicDrawUsage);
     escena.add(this.restos,this.destello);
   }
   actualizaMarcas(pintor: THREE.WebGLRenderer) {
@@ -89,14 +104,15 @@ export class Ambiente {
   limpia() {
     this.u.ocaso.value=0;
     this.pasos.clear();
-    if (this.marcado) {
+    if (this.u.hayGrietas.value) {
       const tex=this.u.marcas.value;
-      tex.image.getContext('2d')!.clearRect(0,0,2048,2048);
+      tex.image.getContext('2d')!.clearRect(0, 0, LADO_MARCAS, LADO_MARCAS);
       tex.needsUpdate=true;
       this.cambio.makeEmpty();
-      this.marcado=false;
+      this.u.hayGrietas.value=false;
     }
     for (const o of this.u.ondas.value) o.w=0;
+    for (const h of this.u.heridas.value) h.w=0;
     for (const p of this.particulas) p.edad=10;
     this.restos.count=0;
     this.destello.intensity=0;
@@ -137,20 +153,19 @@ export class Ambiente {
       m.rotation.set(e*5,n,e*9);
       m.updateMatrix();
       this.restos.setMatrixAt(n,m.matrix);
-      this.restos.setColorAt(n++,this.color.set(p.agua?0xbadfff:0x957b74));
+      this.restos.setColorAt(n++,p.agua ? this.agua : this.cascote);
     }
     this.restos.count=n;
-    if(n) {
-      this.restos.instanceMatrix.needsUpdate=true;
-      this.restos.instanceColor!.needsUpdate=true;
-    }
+    actualizaInstancias(this.restos.instanceMatrix, n);
+    actualizaInstancias(this.restos.instanceColor!, n);
   }
-  private salta(x:number,z:number,agua:boolean,cantidad:number) {
+  /** `dir`: si se da, los cascotes salen en abanico hacia ese lado */
+  private salta(x:number,z:number,agua:boolean,cantidad:number,dir?:number,fuerza=1) {
     for (let i=0;i<cantidad;i++){
       const p=this.particulas[this.indice++%this.particulas.length];
-      const a=Math.random()*6.283, v=.24+Math.random()*(agua?1.8:2.65);
+      const a=dir===undefined ? Math.random()*6.283 : Math.PI/2-dir+(Math.random()+Math.random()-1)*1.9, v=(.24+Math.random()*(agua?1.8:2.65))*fuerza;
       p.origen.set(x,.055,z);
-      p.velocidad.set(Math.cos(a)*v,.65+Math.random()*(agua?1.68:3.47),Math.sin(a)*v);
+      p.velocidad.set(Math.cos(a)*v,(.65+Math.random()*(agua?1.68:3.47))*(.6+.4*fuerza),Math.sin(a)*v);
       p.edad=0; p.duracion=agua ? .48 : .9+Math.random()*.48;
       p.agua=agua;p.radio=(.32+.73*Math.random())*(agua ? .023 : .108);
     }
@@ -172,37 +187,55 @@ export class Ambiente {
     }
     if((l.estado==='caido'||l.estado==='muerto') && l.t>.34 && !p.golpe) {
       p.golpe=true;
-      this.salta(l.x,l.z,false,11);
+      // Un cuerpo levanta polvo o agua, pero no rompe la piedra.
       this.contacto(l.x,l.z,1.46);
+      this.alCaer?.(l.x,l.z);
     }
     this.pasos.set(l.id,p);
   }
-  impacto(x:number,z:number,rompe:boolean,azul:boolean) {
-    this.destello.position.set(x,1.13,z);
-    this.destello.color.set(azul?0x78cfff:0xffaf4b);
-    this.destello.intensity=rompe?28:14;
-    if(!rompe) return;
-    this.salta(x,z,false,23);
-    this.contacto(x,z,1.5);
-    const tex = this.u.marcas.value, c=tex.image.getContext('2d')!;
-    const cx = 1024+x*2048/42, cy = 1024+z*2048/42;
-    c.save(); c.translate(cx,cy);
-    c.strokeStyle='#fff';
-    for(let j=0;j<9;j++){
-      c.save(); c.rotate((j+Math.random()*.61)*Math.PI*2/9);
-      let dx=0,dy=0;
-      for(let k=0;k<7;k++) {
-        c.beginPath();c.moveTo(dx,dy);dx+=3+Math.random()*9;dy+=Math.random()*12-6;
-        c.lineWidth=2.6-.34*k;c.lineTo(dx,dy);c.stroke();
-        if(k===3){c.beginPath();c.moveTo(dx,dy);c.lineTo(dx+4,dy+10);c.lineTo(dx+11,dy+13);c.stroke();}
+  /** La hoja da en las losas: grietas en abanico con luz dentro, cascotes hacia delante y salpicadura si hay agua. Dice si estaba mojado. */
+  tajoSuelo(x:number,z:number,dir:number,fuerza:number,color:THREE.Color) {
+    this.destello.position.set(x,.42,z);
+    this.destello.color.copy(color);
+    this.destello.intensity=26*fuerza;
+    this.u.heridas.value[this.herida%4].set(x,z,this.u.tiempo.value,.55+.45*fuerza);
+    this.u.brillos.value[this.herida++%4].copy(color).multiplyScalar(2.4);
+    this.salta(x,z,false,Math.round(14+20*fuerza),dir,fuerza);
+    const mojado=this.contacto(x,z,1.5);
+    const c=this.u.marcas.value.image.getContext('2d')!;
+    const m=LADO_MARCAS/42, cx=LADO_MARCAS/2+x*m, cy=LADO_MARCAS/2+z*m, radio=m*(.7+1.25*fuerza);
+    c.save(); c.translate(cx,cy); c.strokeStyle='#fff'; c.lineCap='round';
+    // En el lienzo X es la X del mundo e Y es la Z: el rumbo se gira un cuarto.
+    const frente=Math.PI/2-dir;
+    const raja=(px:number,py:number,a:number,largo:number,grosor:number,rama:number)=>{
+      const tramos=Math.max(3,Math.round(largo/9));
+      for(let k=0;k<tramos;k++){
+        const g=a+(Math.random()-.5)*1.15, l=largo/tramos*(.7+Math.random()*.6);
+        c.beginPath();c.moveTo(px,py);px+=Math.cos(g)*l;py+=Math.sin(g)*l;
+        c.lineWidth=Math.max(.5,grosor*(1-k/tramos));c.lineTo(px,py);c.stroke();
+        if(rama && Math.random()<.42) raja(px,py,a+(Math.random()<.5?-1:1)*(.5+Math.random()*.6),largo*(.22+Math.random()*.2),grosor*.5*(1-k/tramos),rama-1);
       }
-      c.restore();
+    };
+    raja(0,0,frente,radio,3.6+1.4*fuerza,2);
+    const n=Math.round(5+4*fuerza);
+    for(let j=0;j<n;j++){
+      const abre=(j+.5+(Math.random()-.5)*.7)/n*2-1;
+      raja(0,0,frente+abre*2.5,radio*(1-.62*Math.abs(abre))*(.7+.3*Math.random()),2.8,1);
     }
     c.restore();
-    // Siete tramos de hasta (12,6) píxeles más el grosor y el suavizado.
-    // Agrupar los impactos del mismo fotograma antes de reconstruir los mipmaps.
-    this.marcado=true;
-    this.cambio.expandByPoint(new THREE.Vector2(Math.max(0,Math.floor(cx)-98),Math.max(0,Math.floor(cy)-98)));
-    this.cambio.expandByPoint(new THREE.Vector2(Math.min(2048,Math.ceil(cx)+98),Math.min(2048,Math.ceil(cy)+98)));
+    this.sucia(cx,cy,Math.ceil(radio*1.75));
+    return mojado;
+  }
+  /** Destello de un golpe en el cuerpo o en el acero. No marca el suelo: de eso se encarga tajoSuelo. */
+  impacto(x:number,z:number,fuerte:boolean,azul:boolean) {
+    this.destello.position.set(x,1.13,z);
+    this.destello.color.set(azul?0x78cfff:0xffaf4b);
+    this.destello.intensity=fuerte?28:14;
+  }
+  /** Agrupa los impactos del mismo fotograma antes de reconstruir los mipmaps. */
+  private sucia(cx:number,cy:number,r:number) {
+    this.u.hayGrietas.value=true;
+    this.cambio.expandByPoint(new THREE.Vector2(Math.max(0,Math.floor(cx)-r),Math.max(0,Math.floor(cy)-r)));
+    this.cambio.expandByPoint(new THREE.Vector2(Math.min(LADO_MARCAS,Math.ceil(cx)+r),Math.min(LADO_MARCAS,Math.ceil(cy)+r)));
   }
 }

@@ -35,7 +35,7 @@ En GitHub solo van los `.glb`. Lo demás se rehace con `sh taller.sh armadura ro
 - **Otra luz:** `sh taller.sh armadura ronin_rojo --color ff2a3c`. En Blender, cambia el color de emisión de `neon` y `neon_hoja`.
 - **Otro cuerpo:** crea antes el cuerpo, `sh taller.sh personaje jugadora --sexo mujer --musculo .7`, y vístelo con `sh taller.sh armadura capitana --cuerpo jugadora`. La `guerrera` guardada no sirve: es de una versión anterior, sin huesos de torsión ni animaciones, y el programa la rechaza.
 - **Otro personaje:** abre el `.blend`, guárdalo con otro nombre y borra, oculta o cambia piezas. También están marcadas para el navegador de recursos de Blender.
-- **Otra forma:** cada placa es un contorno en `blender/scripts/armadura.py`, dibujado sobre la piel extendida. En brazos, piernas y tronco son grados alrededor y altura; en los hombros, metros. El derecho se refleja solo.
+- **Otra forma:** cada placa es un contorno en `blender/scripts/armadura_ronin.py`, dibujado sobre la piel extendida. En brazos, piernas y tronco son grados alrededor y altura; en los hombros, metros. El derecho se refleja solo.
 
 Repetir un nombre sobrescribe sus archivos. Si retocas uno a mano, guárdalo con otro nombre.
 
@@ -47,3 +47,5 @@ Repetir un nombre sobrescribe sus archivos. Si retocas uno a mano, guárdalo con
 - El metal necesita algo que reflejar. En Three.js, pon un `scene.environment`; sin él, como en el visor actual, las placas salen casi negras.
 - Los `.glb` y `.fbx` llevan las luces más puras y más bajas que el `.blend`, para que el motor no las lave a blanco.
 - El FBX se ha vuelto a abrir en Blender (69 huesos y 33 animaciones), pero no se ha probado en Unreal.
+
+El traje de los rivales usa la misma técnica: [traje de shinobi](traje-shinobi.md).

@@ -193,6 +193,9 @@ function niebla(plaza: THREE.Group, u: Datos) {
         q+=normalize(P.xz)*y*1.94;
         q+=.49*vec2(nube(q+tiempo*.03),nube(q.yx*1.8));
         float masa=nube(q*.64+vec2(0.,tiempo*.015));
+        // Los cuatro pesos de jirones suman uno. Ni su máximo puede
+        // aportar opacidad por encima de este límite de la capa.
+        if(y-.9*masa>1.081) { gl_FragColor=vec4(0.); return; }
         q+=vec2(masa,-masa*.62);
         float jirones=.54*nube(q*1.9)+.27*nube(q*4.1-tiempo*.021)
                      +.13*nube(q*9.4)+.06*nube(q*18.+tiempo*.045);

@@ -8,7 +8,7 @@ canvas{display:block;outline:0}h1,h2,p{margin:0}
 .titular{font-weight:800;font-style:italic;letter-spacing:-.02em;line-height:1;text-wrap:balance}
 #hud{position:fixed;inset:0;pointer-events:none;user-select:none}.en-pantalla #hud{opacity:0}
 #estado{position:absolute;left:28px;bottom:28px;width:min(340px,60vw);display:grid;gap:6px}
-#estado .datos{display:flex;justify-content:space-between;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000c}
+#estado .datos{display:flex;justify-content:flex-end;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000c}
 .riel{position:relative;height:16px;background:#0b0d16c8;transform:skewX(-24deg);overflow:hidden;border:2px solid #0b0d16}.riel.fino{height:9px;width:82%}
 .riel>div,.marco>div{position:absolute;inset:0;transform-origin:left}
 #vida,#jefe-vida,.lleno{background:var(--sangre)}#vida-resto,#jefe-resto,.resto{background:var(--hueso)}#aguante{background:var(--aire)}
@@ -27,22 +27,28 @@ canvas{display:block;outline:0}h1,h2,p{margin:0}
 #herida{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,#0000 52%,#8d0a1ab0)}#herida.ve{animation:herida .5s}@keyframes herida{0%{opacity:1}100%{opacity:0}}
 .pantalla{position:fixed;inset:0;display:grid;align-content:center;justify-items:start;gap:22px;padding:6vh 7vw;overflow:auto;background:linear-gradient(90deg,#0b0d16f0 0,#0b0d16b8 46%,#0b0d1620 100%)}
 .pantalla h1{font-size:clamp(44px,7.4vw,96px)}.pantalla h2{font-size:clamp(34px,5vw,60px)}.pantalla p{max-width:46ch;color:#ded4c4}
-button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3px solid var(--azul);outline-offset:3px}
+a.otro{color:var(--hueso)}button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3px solid var(--azul);outline-offset:3px}
 .boton{padding:13px 34px;border:0;background:var(--sangre);color:#fff;font-weight:800;font-size:19px;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%)}.boton:hover{background:#ef3a4e}.boton:focus-visible{outline:0;box-shadow:inset 0 0 0 3px #fff}.otro{background:0;border:0;padding:10px 0;font-weight:700;text-decoration:underline;text-underline-offset:4px}.fila{display:flex;gap:26px;align-items:center;flex-wrap:wrap}
 dl{display:grid;grid-template-columns:auto 1fr;gap:5px 20px;margin:0;font-size:15px}dt{font-weight:700}dd{margin:0;color:#ded4c4}
-#cartas{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;width:min(860px,100%)}
-.carta{display:grid;gap:8px;align-content:start;text-align:left;padding:20px;min-height:150px;background:#1a1e30;border:2px solid #39405e}.carta:hover,.carta:focus-visible{background:#262c48;border-color:var(--hueso)}.tecla{color:var(--aire);font-weight:800}.titulo{font-weight:800;font-size:20px;line-height:1.15}.texto{color:#ded4c4;font-size:15px}
 #carga{position:fixed;inset:0;display:grid;place-content:center;padding:10vw;text-align:center;background:var(--tinta)}
 @media(max-width:700px){#estado{left:16px;bottom:16px}#oleada{right:16px}.pantalla{padding:5vh 24px;gap:16px}}
+.aventura #inicio{background:linear-gradient(90deg,#090b16ee,#0b0d1690 34%,transparent 70%)}
+.aventura #inicio h1{font:500 clamp(48px,6vw,92px)/.99 Georgia,serif;letter-spacing:-.045em}
+.aventura #inicio p{max-width:35ch}
+.aventura #inicio dl{max-width:47ch}
+.aventura #inicio .boton{background:#c04232}
+.aventura #inicio .boton:hover{background:#e25234}
+.aventura #aviso{top:16%}
+.aventura #aviso .grande{font:500 clamp(30px,3.9vw,62px)/1 Georgia,serif;letter-spacing:-.035em}
+.aventura #aviso .chico{font-size:16px}
 </style></head><body>
 <div id="hud"><div id="herida"></div><div id="rivales"></div>
 <div id="jefe" hidden><span>El Campeón</span><div class="riel"><div id="jefe-resto"></div><div id="jefe-vida"></div></div><div class="riel fino" style="justify-self:center"><div id="jefe-temple" style="transform:scaleX(0)"></div></div></div>
 <div id="oleada"></div><div id="aviso" role="status"></div>
-<div id="estado"><div class="datos"><span id="nivel"></span><span id="vida-n"></span></div><div class="riel"><div id="vida-resto"></div><div id="vida"></div></div><div class="riel fino"><div id="aguante"></div></div></div></div>
-<section class="pantalla" id="inicio" hidden><h1 class="titular">The Last<br>Warrior 2</h1><p>Cinco oleadas en la arena. Entre una y otra eliges una mejora. Al final te espera el Campeón.</p>
-<dl><dt>W A S D</dt><dd>Moverte. Con Mayús corres</dd><dt>Clic o K</dt><dd>Tajo rápido, hasta tres seguidos. Corriendo, embestida</dd><dt>Clic derecho o L</dt><dd>Golpe fuerte, hasta tres seguidos. Junto a un rival rendido, lo remata</dd><dt>F</dt><dd>Salto con caída. También con golpe fuerte mientras corres. Si lo repites, se apartan</dd><dt>Espacio o V</dt><dd>Esquivar rodando</dd><dt>E o J</dt><dd>Guardia. Púlsala justo antes de cada golpe para pararlo: el rival sigue su serie, pero acaba rindiéndose</dd><dt>Contorno rojo</dt><dd>Ese golpe no se puede parar. Esquívalo en el último momento y el rival queda abierto</dd><dt>Tab</dt><dd>Fijar a un rival</dd><dt>Ratón o flechas</dt><dd>Girar la cámara</dd></dl>
-<div class="fila"><button class="boton" id="luchar">Luchar</button><button class="otro" id="sonido"></button></div></section>
-<section class="pantalla" id="mejora" hidden><h2 class="titular">Elige una mejora</h2><div id="cartas"></div></section>
+<div id="estado"><div class="datos"><span id="vida-n"></span></div><div class="riel"><div id="vida-resto"></div><div id="vida"></div></div><div class="riel fino"><div id="aguante"></div></div></div></div>
+<section class="pantalla" id="inicio" hidden><h1 class="titular">The Last<br>Warrior 2</h1><p>Cinco oleadas en la arena. Entre una y otra recuperas el aliento. Al final te espera el Campeón.</p>
+<dl><dt>W A S D</dt><dd>Moverte. Con Mayús corres</dd><dt>Clic o K</dt><dd>Tajo rápido, hasta tres seguidos. Corriendo, embestida</dd><dt>Clic derecho o L</dt><dd>Golpe fuerte, hasta tres seguidos. Junto a un rival rendido, lo remata</dd><dt>M</dt><dd>Puños, hasta cuatro seguidos</dd><dt>, (coma)</dt><dd>Patadas, hasta tres seguidas. Corriendo, patada voladora</dd><dt>. (punto)</dt><dd>Técnica: patada tornado. Tras un puño, puño del dragón. Tras una patada, barrido, que entra bajo la guardia</dd><dt>F</dt><dd>Salto con caída. También con golpe fuerte mientras corres. Si lo repites, se apartan</dd><dt>Espacio o V</dt><dd>Esquivar rodando</dd><dt>E o J</dt><dd>Guardia. Púlsala justo antes de cada golpe para pararlo: el rival sigue su serie, pero acaba rindiéndose</dd><dt>Contorno rojo</dt><dd>Ese golpe no se puede parar. Esquívalo en el último momento y el rival queda abierto</dd><dt>Tab</dt><dd>Fijar a un rival</dd><dt>Ratón o flechas</dt><dd>Girar la cámara</dd><dt>P, N</dt><dd>Pausa, sonido</dd></dl>
+<div class="fila"><button class="boton" id="luchar">Coliseo de prueba</button><a id="alternar" class="otro" href="./combate.html?modo=senda">Calzada del Abismo</a><button class="otro" id="sonido"></button></div></section>
 <section class="pantalla" id="pausa" hidden><h2 class="titular">En pausa</h2><div class="fila"><button class="boton" id="sigue">Seguir</button><button class="otro" id="reinicia">Empezar de nuevo</button></div></section>
 <section class="pantalla" id="fin" hidden><h2 class="titular" id="fin-titulo"></h2><p id="fin-texto"></p><button class="boton" id="otra">Luchar otra vez</button></section>
 <div id="carga">Cargando la arena…</div>

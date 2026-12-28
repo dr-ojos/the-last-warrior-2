@@ -9,7 +9,8 @@ await MeshoptEncoder.ready;
 const io = new NodeIO().registerExtensions([EXTMeshoptCompression])
   .registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
 const salida = resolve(import.meta.dirname, '../../salida');
-const plaza = await io.read(resolve(salida, 'entornos/ocaso.glb'));
+const modelo = process.argv[2] === 'senda' ? 'senda.glb' : 'ocaso.glb';
+const plaza = await io.read(resolve(salida, 'entornos', modelo));
 plaza.createExtension(EXTMeshoptCompression).setRequired(true);
 await mkdir(resolve(salida, 'web'), { recursive: true });
-await io.write(resolve(salida, 'web/ocaso.glb'), plaza);
+await io.write(resolve(salida, 'web', modelo), plaza);

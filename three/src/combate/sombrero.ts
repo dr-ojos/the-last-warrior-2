@@ -21,6 +21,7 @@ export class Ala {
   /** cuánto se aparta la hoja de su sitio, en el espacio del agarre */ private giro = new Q();
   private aCono = new THREE.Matrix4(); private m = new THREE.Matrix4(); private o = new V(); private d = new V(); private x = new V(); private n = new V(); private q = new Q();
   constructor(c: Cono, cabeza: THREE.Object3D, mano: THREE.Object3D, espada: THREE.Object3D, base: THREE.Matrix4) { this.c = c; this.cabeza = cabeza; this.mano = mano; this.espada = espada; this.base = base.clone(); }
+  /** cambia el agarre del que parte la hoja */ empuna(m: THREE.Matrix4) { this.base.copy(m); }
   /** radianes que se aparta ahora la hoja */ get desvio() { return 2 * Math.acos(Math.min(1, Math.abs(this.giro.w))); }
   /** lo más hondo que llega la hoja dentro del cono; `n` queda apuntando a la salida más corta y devuelve además a qué altura de la hoja ocurre */
   private hondo(): [number, number] {

@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import type { Camino } from './figura';
 import { cuando } from './reglas';
+import { actualizaInstancias } from './instancias';
 import type { Ataque, Luchador } from './reglas';
 
 const N = 56, FILO = .22;                                   // dónde está el filo dentro de cada fotograma, desde arriba
@@ -45,17 +46,18 @@ export class Efectos {
       });
       const malla = new THREE.Mesh(g, m); malla.frustumCulled = false; malla.visible = false; malla.matrixAutoUpdate = false; malla.renderOrder = 6; this.grupo.add(malla); this.estelas.push({ malla, t: 0, barre: false, viva: false });
     }
-    this.motas = new Motas(420, this.tiempo, false); this.brumas = new Motas(110, this.tiempo, true); this.grupo.add(this.brumas.malla, this.motas.malla);
+    this.motas = new Motas(420, this.tiempo, false); this.brumas = new Motas(190, this.tiempo, true); this.grupo.add(this.brumas.malla, this.motas.malla);
   }
   corte(l: Luchador, camino: Camino, fuerte: boolean, color: Color3) {
+    if (camino.otra) this.corte(l, camino.otra, fuerte, color);
     const e = this.estelas.find(x => !x.viva) ?? this.estelas.reduce((a, b) => a.t > b.t ? a : b), p = e.malla.geometry.attributes.position as THREE.BufferAttribute, d = e.malla.geometry.attributes.dato as THREE.BufferAttribute;
-    const fuera = new THREE.Vector3(), v = new THREE.Vector3(), remate = l.nombreAtaque?.startsWith('remate'), ancho = remate ? .4 : fuerte ? .84 : .62; const curva = l.ataque!.curva, t0 = cuando(curva, camino.desde); let largo = 0, total = 0; for (let i = 1; i < N; i++) total += camino.punta[i].distanceTo(camino.punta[i - 1]);
+    const fuera = new THREE.Vector3(), v = new THREE.Vector3(), remate = l.nombreAtaque?.startsWith('remate'), ancho = camino.ancho ? camino.ancho * (fuerte ? 1.3 : 1) : remate ? .4 : fuerte ? .84 : .62; const curva = l.ataque!.curva, t0 = cuando(curva, camino.desde); let largo = 0, total = 0; for (let i = 1; i < N; i++) total += camino.punta[i].distanceTo(camino.punta[i - 1]);
     for (let i = 0; i < N; i++) {
       const a = camino.mano[i], b = camino.punta[i]; fuera.subVectors(b, a).normalize(); if (i) largo += b.distanceTo(camino.punta[i - 1]); const nace = cuando(curva, camino.desde + (camino.hasta - camino.desde) * i / (N - 1)) - t0, s = largo / total, sobra = ancho * FILO / (1 - FILO);
       v.copy(b).addScaledVector(fuera, sobra); p.setXYZ(i * 2, v.x, v.y, v.z); v.copy(b).addScaledVector(fuera, -ancho); p.setXYZ(i * 2 + 1, v.x, v.y, v.z);
       const u = largo / (4 * ancho / (1 - FILO)); d.setXYZW(i * 2, u, 0, nace, s); d.setXYZW(i * 2 + 1, u, 1, nace, s);
     }
-    p.needsUpdate = d.needsUpdate = true; const u = e.malla.material.uniforms; u.vida.value = remate ? .3 : fuerte ? .62 : .44; u.tinta.value.set(color.tinta); u.cuerpo.value.set(color.cuerpo); u.luz.value.set(color.luz);
+    p.needsUpdate = d.needsUpdate = true; const u = e.malla.material.uniforms; u.vida.value = remate ? .3 : fuerte ? .62 : camino.ancho ? .34 : .44; u.tinta.value.set(color.tinta); u.cuerpo.value.set(color.cuerpo); u.luz.value.set(color.luz);
     Object.assign(e, { dueno: l, ataque: l.ataque, camino, t: 0, barre: true, viva: true }); e.malla.visible = true;
   }
   limpia() { for (const e of this.estelas) e.viva = e.malla.visible = false; }
@@ -64,9 +66,26 @@ export class Efectos {
     for (let i = 0; i < n; i++) { const a = dir + (Math.random() - .5) * (acero ? 3 : 1.5), v = 2 + Math.random() * (fuerte ? 10 : 7); this.motas.pon(x, y, z, Math.sin(a) * v, (Math.random() - .25) * v * .7, Math.cos(a) * v, .16 + Math.random() * .3, .012 + Math.random() * .016, acero || i % 3 === 0 ? '#ffd38a' : '#7d0a16', acero || i % 3 === 0 ? 1 : 0); }
     if (!acero) for (let i = 0; i < (fuerte ? 6 : 3); i++) { const a = dir + (Math.random() - .5) * 1.2, v = 1.6 + Math.random() * 3; this.brumas.pon(x, y + (Math.random() - .5) * .25, z, Math.sin(a) * v, .3 + Math.random() * .6, Math.cos(a) * v, .22 + Math.random() * .28, .10 + Math.random() * (fuerte ? .22 : .12), '#5a0813', .8); }
   }
+  /** Puño o pie: sin acero ni sangre. Astillas del color de quien pega, y el aire que empuja sale en hilos por detrás del rival. */
+  impactoSeco(x: number, y: number, z: number, dir: number, fuerte: boolean, color: Color3) {
+    const n = fuerte ? 40 : 20, s = Math.sin(dir), c = Math.cos(dir);
+    for (let i = 0; i < n; i++) { const a = dir + (Math.random() - .5) * (i % 3 ? 1.1 : 3.4), v = 2.4 + Math.random() * (fuerte ? 11 : 7); this.motas.pon(x, y, z, Math.sin(a) * v, (Math.random() - .42) * v * .8, Math.cos(a) * v, .14 + Math.random() * .28, .012 + Math.random() * .017, i % 3 ? color.cuerpo : color.luz, 1); }
+    for (let i = 0; i < (fuerte ? 10 : 5); i++) { const a = Math.random() * 6.28, abre = .25 + Math.random() * .5, v = (fuerte ? 4.4 : 2.8) * (.5 + Math.random() * .7), l = Math.cos(a) * abre; this.brumas.pon(x, y, z, (s + c * l) * v, Math.sin(a) * abre * v, (c - s * l) * v, .20 + Math.random() * .26, .07 + Math.random() * (fuerte ? .17 : .09), i % 3 ? '#cfe9ea' : color.cuerpo, i % 3 ? .42 : .5); }
+  }
   polvo(x: number, z: number, cuanto = 5) { for (let i = 0; i < cuanto; i++) { const a = Math.random() * 6.28, v = .4 + Math.random() * 1.3; this.brumas.pon(x + Math.sin(a) * .15, .08, z + Math.cos(a) * .15, Math.sin(a) * v, .25 + Math.random() * .4, Math.cos(a) * v, .5 + Math.random() * .5, .16 + Math.random() * .22, '#b7a58c', .42); } }
+  /** Tajo contra el suelo: si la piedra está seca, chispas y polvo; si hay agua, casi todo lo pone la salpicadura. Astillas de luz a ras de losa, hilos de tierra que saltan y una polvareda baja que se abre hacia delante. */
+  suelo(x: number, z: number, dir: number, fuerza: number, color: Color3, mojado: boolean) {
+    const n = Math.round(16 + 26 * fuerza), abanico = (k: number) => dir + (Math.random() + Math.random() - 1) * k;
+    for (let i = 0; i < (mojado ? n * .3 : n * 1.5); i++) { const a = abanico(2.2), v = (1.5 + Math.random() * 6) * (.6 + .4 * fuerza); this.motas.pon(x, .08, z, Math.sin(a) * v, 1.2 + Math.random() * 6.2, Math.cos(a) * v, .28 + Math.random() * .5, .011 + Math.random() * .014, i % 5 ? '#ffb347' : color.cuerpo, 1); }
+    for (let i = 0; i < n; i++) { const a = abanico(2.4), v = (.5 + Math.random() * 2.4) * fuerza; this.motas.pon(x + Math.sin(a) * .2, .04, z + Math.cos(a) * .2, Math.sin(a) * v, 2 + Math.random() * 4.6 * fuerza, Math.cos(a) * v, .35 + Math.random() * .4, .012 + Math.random() * .022, i % 2 ? '#6d5a5c' : '#a08d80', 0); }
+    // la polvareda corre a ras de suelo, y tres penachos suben por donde entró la hoja
+    for (let i = 0; i < Math.round((7 + 9 * fuerza) * (mojado ? .4 : 1)); i++) { const a = abanico(3), v = (1.2 + Math.random() * 3.6) * fuerza; this.brumas.pon(x + Math.sin(a) * .2, .1 + Math.random() * .08, z + Math.cos(a) * .2, Math.sin(a) * v, .15 + Math.random() * .5, Math.cos(a) * v, .6 + Math.random() * .8, .20 + Math.random() * .26, i % 3 ? '#a3928a' : '#7c6d74', .5); }
+    for (let i = 0; i < 3; i++) this.brumas.pon(x + Math.sin(dir) * i * .22, .15, z + Math.cos(dir) * i * .22, Math.sin(dir) * (.6 + i * .5), (3.4 - i * .7) * fuerza, Math.cos(dir) * (.6 + i * .5), .5 + Math.random() * .3, .16 + Math.random() * .1, '#b7a58c', .55);
+  }
   paso(dt: number, dtJuego: number, quien: (l: Luchador) => THREE.Matrix4 | undefined) {
     this.tiempo.value += Math.max(dtJuego, dt * .55);
+    this.motas.actualiza();
+    this.brumas.actualiza();
     for (const e of this.estelas) if (e.viva) {
       const l = e.dueno!, c = e.camino!; if (e.barre) { const f = quien(l); if (f) e.malla.matrix.copy(f); if (l.ataque && l.ataque === e.ataque && l.tClip < c.hasta) e.t = Math.max(e.t, l.t - cuando(e.ataque!.curva, c.desde)); else e.barre = false; }
       if (!e.barre) e.t += Math.max(dtJuego, dt * .55);      /* se deshace en hilos aunque el golpe detenga la imagen */ e.malla.material.uniforms.t.value = e.t; if (e.t > e.malla.material.uniforms.vida.value + cuando(e.ataque!.curva, c.hasta) - cuando(e.ataque!.curva, c.desde)) e.viva = e.malla.visible = false;
@@ -76,10 +95,15 @@ export class Efectos {
 
 /** Partículas que mueve la tarjeta gráfica: chispas alargadas o bruma de tinta. */
 class Motas {
-  readonly malla: THREE.Mesh; private i = 0; private sitio: THREE.InstancedBufferAttribute; private vel: THREE.InstancedBufferAttribute; private tono: THREE.InstancedBufferAttribute; private n: number; private tiempo: { value: number }; private color = new THREE.Color();
+  readonly malla: THREE.Mesh<THREE.InstancedBufferGeometry>; private i = 0; private sitio: THREE.InstancedBufferAttribute; private vel: THREE.InstancedBufferAttribute; private tono: THREE.InstancedBufferAttribute; private n: number; private tiempo: { value: number }; private color = new THREE.Color();
+  private vida: THREE.InstancedBufferAttribute;
+  private nuevas = 0;
+  private hasta = 0;
   constructor(n: number, tiempo: { value: number }, bruma: boolean) {
     this.n = n; this.tiempo = tiempo; const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]);
-    const a = (nombre: string) => { const x = new THREE.InstancedBufferAttribute(new Float32Array(n * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute(nombre, x); return x; }; this.sitio = a('sitio'); this.vel = a('vel'); this.tono = a('tono'); const vida = new THREE.InstancedBufferAttribute(new Float32Array(n), 1); g.setAttribute('dura', vida); g.instanceCount = n; for (let i = 0; i < n; i++) this.sitio.setW(i, -99);
+    const a = (nombre: string, tam = 4) => { const x = new THREE.InstancedBufferAttribute(new Float32Array(n * tam), tam).setUsage(THREE.DynamicDrawUsage); g.setAttribute(nombre, x); return x; };
+    this.sitio = a('sitio'); this.vel = a('vel'); this.tono = a('tono'); this.vida = a('dura', 1);
+    g.instanceCount = n; for (let i = 0; i < n; i++) this.sitio.setW(i, -99);
     this.malla = new THREE.Mesh(g, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, toneMapped: false, side: THREE.DoubleSide, uniforms: { t: tiempo },
       vertexShader: /* glsl */`attribute vec4 sitio,vel,tono; attribute float dura; uniform float t; varying vec2 p; varying vec4 c; varying float x,semilla;
@@ -98,6 +122,28 @@ class Motas {
     })); this.malla.frustumCulled = false; this.malla.renderOrder = bruma ? 4 : 7;
   }
   pon(x: number, y: number, z: number, vx: number, vy: number, vz: number, dura: number, talla: number, color: string, a: number) {
-    const i = this.i = (this.i + 1) % this.n; this.color.set(color); this.sitio.setXYZW(i, x, y, z, this.tiempo.value); this.vel.setXYZW(i, vx, vy, vz, talla); this.tono.setXYZW(i, this.color.r, this.color.g, this.color.b, a); const d = this.malla.geometry.attributes.dura as THREE.BufferAttribute; d.setX(i, dura); this.sitio.needsUpdate = this.vel.needsUpdate = this.tono.needsUpdate = d.needsUpdate = true;
+    const i = this.i = (this.i + 1) % this.n; this.color.set(color); this.sitio.setXYZW(i, x, y, z, this.tiempo.value); this.vel.setXYZW(i, vx, vy, vz, talla); this.tono.setXYZW(i, this.color.r, this.color.g, this.color.b, a);
+    this.vida.setX(i, dura);
+    this.nuevas = Math.min(this.nuevas + 1, this.n);
+    this.hasta = Math.max(this.hasta, i + 1);
+  }
+  actualiza() {
+    if (this.nuevas) {
+      const inicio = (this.i + 1 - this.nuevas + this.n) % this.n;
+      actualizaInstancias(this.sitio, this.nuevas, inicio);
+      actualizaInstancias(this.vel, this.nuevas, inicio);
+      actualizaInstancias(this.tono, this.nuevas, inicio);
+      actualizaInstancias(this.vida, this.nuevas, inicio);
+      this.nuevas = 0;
+    }
+    // No mover partículas vivas: cambiaría el orden de las transparencias.
+    const ahora = Math.fround(this.tiempo.value);
+    while (this.hasta > 0) {
+      const k = this.hasta - 1;
+      if (ahora - this.sitio.getW(k) <= this.vida.getX(k) + .0001) break;
+      this.hasta--;
+    }
+    this.malla.geometry.instanceCount = this.hasta;
+    this.malla.visible = this.hasta > 0;
   }
 }

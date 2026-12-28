@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { agrupaSectores } from '../src/combate/sectores.ts';
+import { agrupaSectores, sombraDePiedra } from '../src/combate/sectores.ts';
 
 test('la cámara puede cruzar el cierre de la plaza sin perder caras ni cortar sombras', () => {
   const g = new THREE.CylinderGeometry(15, 15, 10, 96, 2, true);
@@ -34,4 +34,26 @@ test('la cámara puede cruzar el cierre de la plaza sin perder caras ni cortar s
   }
   muro.onBeforeShadow(pintor, muro, camara, camara, g, muro.material, null!);
   assert.deepEqual(g.drawRange, { start: 0, count: original.length });
+});
+
+test('la sombra conserva las caras posteriores y las que cambian de lado al ponerse el sol', () => {
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute([
+    0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0, 1
+  ], 3));
+  // Normales +Z, -Z y +X. Solo la primera mira siempre al sol.
+  g.setIndex([0, 1, 2, 0, 2, 1, 0, 2, 3]);
+  const pared = new THREE.Mesh(g), tela = new THREE.Mesh(g);
+  pared.castShadow = tela.castShadow = true;
+  tela.material.side = THREE.DoubleSide;
+  const sombra = sombraDePiedra([pared, tela], new THREE.Vector3(1, 0, 1), new THREE.Vector3(-1, 0, 1));
+  assert.equal(pared.castShadow, false);
+  assert.equal(tela.castShadow, true);
+  assert.equal(sombra.castShadow, true);
+  assert.equal(sombra.layers.isEnabled(0), false);
+  assert.equal(sombra.layers.isEnabled(1), true);
+  assert.deepEqual(Array.from(sombra.geometry.index!.array), [0, 1, 2, 0, 1, 3]);
+  assert.deepEqual(Array.from(sombra.geometry.attributes.position.array),
+    [0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 1]);
+  assert.equal(g.index!.count, 9);
 });

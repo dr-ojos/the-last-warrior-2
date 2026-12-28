@@ -11,8 +11,8 @@ from mathutils.bvhtree import BVHTree
 from mathutils.geometry import delaunay_2d_cdt
 from mathutils.kdtree import KDTree
 
-MAT = ['placa', 'mecanismo', 'cuero', 'tela', 'mimbre', 'traje', 'neon', 'neon_hoja', 'acero']
-PLACA, MECA, CUERO, TELA, MIMBRE, TRAJE, NEON, HOJA, ACERO = range(9)
+MAT = ['placa', 'mecanismo', 'cuero', 'tela', 'mimbre', 'traje', 'neon', 'neon_hoja', 'acero', 'piel', 'cuerda', 'cinta']
+PLACA, MECA, CUERO, TELA, MIMBRE, TRAJE, NEON, HOJA, ACERO, PIEL, CUERDA, CINTA = range(12)
 A = lambda x: np.asarray(x, float)
 def uni(v): v = A(v); return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
 def paso(x, a, b): t = np.clip((A(x) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -133,6 +133,16 @@ class Esfera(Campo):
                 q = parte.arbol.ray_cast(Vector(A(centro) + D[j, i] * tope), Vector(-D[j, i]), tope)
                 if q[0] is not None: R[j, i] = tope - q[3]
         R = np.maximum(_rellena(R), minimo); R = _difumina(R, suaviza / (a[1] - a[0]), suaviza / (a[1] - a[0]), False); s._guarda(a, a, A(centro) + D * R[..., None], False, D)
+
+class Globo(Campo):
+    """La cabeza entera vista desde su centro. a: grados desde el frente hacia la derecha del personaje. b: grados desde la coronilla"""
+    def __init__(s, parte, centro, b0=3., b1=120., tope=.25, suaviza=(8., 7.), na=120, nb=80):
+        s.parte = parte; a, b = np.arange(na) * 360 / na - 180, np.linspace(b0, b1, nb); X, Y = np.radians(np.meshgrid(a, b)); D = np.stack([-np.sin(X) * np.sin(Y), -np.cos(X) * np.sin(Y), np.cos(Y)], -1); R = np.full((nb, na), np.nan)
+        for j in range(nb):
+            for i in range(na):
+                q = parte.arbol.ray_cast(Vector(A(centro) + D[j, i] * tope), Vector(-D[j, i]), tope)
+                if q[0] is not None: R[j, i] = tope - q[3]
+        R = _difumina(_rellena(R), suaviza[0] / (360 / na), suaviza[1] / (b[1] - b[0]), True); s._guarda(a, b, A(centro) + D * R[..., None], True, D)
 
 # ------------------------------------------------------------------ montaje
 class Obra:

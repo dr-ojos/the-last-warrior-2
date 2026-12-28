@@ -2,6 +2,7 @@
 // Cada partícula lleva un hueso y la malla cuelga de ellos, así que conserva su pintura, sus pliegues y sus láminas. No toca ni las animaciones ni las reglas.
 // La idea (hilos sujetos arriba, memoria de la caída y piernas que empujan) viene de las túnicas de SoloWarriors; el código es propio de este proyecto.
 import * as THREE from 'three';
+import { EsqueletoDePose } from './pose';
 
 const COLS = 20, FILAS = 6, N = COLS * (FILAS + 1), CINTURA = 1.05, PASO = 1 / 120;
 const GRAVEDAD = 13, FORMA = 26, FORMA_BAJO = 10, AIRE = 1.35, ONDA = 1.5, BRISA = .55, SUELTA = .42;
@@ -50,7 +51,7 @@ export class Falda {
     this.piernas = PIERNAS.map(([a, b, ra, rb]) => ({ a: base.bones[h(a)], b: base.bones[h(b)], ra, rb, A: v(), B: v(), A0: v(), B0: v(), A1: v(), B1: v() }));
     // de pie nada empuja: si la tela ya roza la pierna en reposo, ese roce se le perdona
     this.holgura = PIERNAS.map(([a, b, ra, rb]) => { const A = lugar(a), B = lugar(b), e = B.clone().sub(A), l = e.lengthSq(); return this.rep.map(x => { const t = THREE.MathUtils.clamp(_a.subVectors(x, A).dot(e) / l, 0, 1); return Math.min(0, x.distanceTo(_b.copy(A).addScaledVector(e, t)) - (ra + (rb - ra) * t)); }); });
-    const inv = this.rep.map((_, k) => this.marca(this.rep, k, new THREE.Matrix4()).invert()); this.esqueleto = new THREE.Skeleton([...base.bones, ...this.nudos], [...base.boneInverses, ...inv]);
+    const inv = this.rep.map((_, k) => this.marca(this.rep, k, new THREE.Matrix4()).invert()); this.esqueleto = new EsqueletoDePose([...base.bones, ...this.nudos], [...base.boneInverses, ...inv]);
   }
   /** sitio y orientación de un nudo: a lo ancho de la tela, a lo largo del hilo y hacia fuera */
   private marca(p: V[], k: number, m: THREE.Matrix4) {

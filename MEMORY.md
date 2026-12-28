@@ -23,12 +23,12 @@ Son preferencias que el usuario dio allí. Confírmalas si este juego toma otro 
 - Se juega en Three.js. Las reglas están aparte (`three/src/combate/reglas.ts`) para llevarlas después a Unreal.
 - Cámara en tercera persona, dibujo con tinta y luz de corte neto, atardecer.
 - Guerrero y rivales son el mismo cuerpo. Los distingue el color de la malla de entrenamiento; el Campeón es un 16 % más grande.
-- Katana, tres tajos rápidos, tres fuertes, embestida, voltereta, guardia y parada. Cinco oleadas y seis mejoras.
+- Katana, tres tajos rápidos, tres fuertes, embestida, voltereta, guardia y parada. Cinco oleadas, sin mejoras entre ellas.
 - Dificultad medida con `herramientas/equilibrio.mjs`: machacar un botón no gana, esquivar bien gana unas dos de cada tres y parar bien, algo más de la mitad.
 
 ## Duelo, ejecución y peso, 27-12-2026
 
-- El usuario eligió empezar por estas tres ideas de `docs/analisis-combate-videos.md`. Después pidió el golpe rojo y el salto con caída, también hechos. Quedan las losas que se rompen y la postura final: no hacerlas sin que lo pida.
+- El usuario eligió empezar por estas tres ideas de `docs/analisis-combate-videos.md`. Después pidió el golpe rojo y el salto con caída, también hechos. Las losas que se rompen llegaron después, con los golpes contra el suelo. Queda la postura final: no hacerla sin que lo pida.
 - Una parada ya no aturde ni corta la serie. Suma 1 al `temple` del rival: el recluta se rinde a las 2, el veterano a las 3 y el Campeón a las 5. Un golpe fuerte suma 0,4. Tras 4 s de calma empieza a bajar.
 - Hay que volver a pulsar para cada parada. La ventana es de 0,2 s, y de 0,03 s si se aporrea el botón. La guardia se orienta sola hacia el golpe más próximo y puede cortar la recogida de un tajo.
 - La ejecución usa clips que ya existían (`remate1` y `remate2`), así que el cuerpo del guerrero no cambia. Dura 1,3 s y nadie hiere al jugador mientras tanto.
@@ -56,7 +56,7 @@ Son preferencias que el usuario dio allí. Confírmalas si este juego toma otro 
 - El usuario dio una lámina (ronin con kasa, máscara y circuitos turquesa en una ciudad de neón) y pidió su armadura en Blender, exacta, profesional y ajustada al cuerpo, para usarla de plantilla de otros jugadores y personajes. Después pidió ponérsela al jugador en el combate.
 - `sh taller.sh armadura <nombre>` la genera sobre cualquier cuerpo con el esqueleto del proyecto. Lee el `.blend` del cuerpo y no lo cambia. Cada pieza es un objeto aparte. [Guía](docs/armadura-ronin.md).
 - El lado derecho sigue la lámina. Lo que la lámina no enseña (espalda, frente del pecho, brazo izquierdo) es propuesta de Claude.
-- La lleva solo el jugador; los rivales siguen con el cuerpo base y sus mallas de color. El cuerpo del guerrero no cambia: la armadura comparte su esqueleto, sus golpes y sus reglas.
+- La lleva solo el jugador; los rivales llevan el traje de shinobi. El cuerpo del guerrero no cambia: la armadura comparte su esqueleto, sus golpes y sus reglas.
 - Corrección del usuario: el sombrero parecía flotar. Va apoyado en el cráneo sobre un rodete acolchado, centrado en la cabeza e inclinado hacia atrás para que se vean los ojos.
 - Corrección del usuario: la máscara parecía un mono. Ahora es fiera, de planos duros: ceño en V, ojos rasgados de luz, nariz recta, pómulos y quijada. **Sin colmillos**, por petición suya. No volver al morro redondeado.
 - Correcciones del usuario: el sombrero seguía alto y jugando se veía toda la nuca. Ahora baja hasta cubrir la cabeza por detrás; la altura sale sola de la forma del cráneo.
@@ -64,6 +64,13 @@ Son preferencias que el usuario dio allí. Confírmalas si este juego toma otro 
 - La hoja no atraviesa el sombrero: `three/src/combate/sombrero.ts` lo trata como un cono y gira la espada del jugador sobre el puño lo justo. No cambia animaciones, golpes ni rivales. En Unreal habrá que hacer lo mismo.
 - El faldón y las láminas de la cadera son tela viva en el combate, como pidió el usuario (referencia: Xiake de SoloWarriors, solo leído). `three/src/combate/falda.ts`: 140 nudos con gravedad, aire y piernas que empujan; cuesta unos 0,2 ms por cuadro. `armadura.mjs` marca esos vértices. El `.glb` y el `.fbx` conservan la tela atada a los muslos: en Unreal habrá que usar su propia simulación.
 - En el combate se dibuja con tinta y luz de corte neto. El neón va sin corrección de tono y la estela del jugador es turquesa, como su hoja.
+
+## Traje de los rivales, 27-12-2026
+
+- El usuario dio otra lámina (shinobi de laca granate, telas azul noche, cuerda clara y katana a la espalda) y pidió vestir a los enemigos con la misma técnica que al jugador. [Guía](docs/traje-shinobi.md).
+- `sh taller.sh armadura shinobi --diseno shinobi`. `armadura_patrones.py` guarda lo común y cada diseño va en su archivo: `armadura_ronin.py` y `armadura_shinobi.py`. Al separarlo se comprobó que el ronin sale idéntico.
+- Sin neón: es del jugador. Recluta con los colores de la lámina, Veterano en acero y azul, Campeón en rojo sangre, negro y oro (`TINTE`, en `figura.ts`). Los colores de Veterano y Campeón son decisión de Claude, por confirmar.
+- Llevan la misma tela viva que el jugador. No cambian ni sus golpes, ni sus avisos, ni las reglas.
 
 ## Por decidir
 
@@ -92,9 +99,50 @@ Son preferencias que el usuario dio allí. Confírmalas si este juego toma otro 
 - El cielo activo es `three/public/cielo/tormenta.png`, generado con ImageGen y documentado en `docs/cielo-ocaso.md`. En Three.js se combinan la sombra móvil de las nubes, la luz rasante y seis capas de niebla animada a distintas distancias fuera del centro. La última oleada mantiene la transición a noche cerrada.
 - Las vistas actuales de Three.js están en `salida/vistas/tormenta/`. El modelo GLB comprimido y el original carecen de piezas del reloj. El FBX conserva la geometría, pero los efectos de atmósfera se aplican en Three.js.
 
+## Sin mejoras y golpes contra el suelo, 27-12-2026
+
+- El usuario pidió quitar la elección de mejoras entre combates. No volver a ponerla. Entre oleadas pasan 2,4 s: se recupera un 60 % de la vida (`ALIVIO`) y todo el aguante, y entra la siguiente.
+- Las mejoras compensaban la dificultad. Para no endurecer el juego, el guerrero tiene 120 de vida (antes 100), el Veterano 94 (antes 122) y el Campeón 330 (antes 520). De 40 partidas simuladas gana 22 quien esquiva casi todo, 28 quien para casi todo y ninguna quien machaca el botón. Antes eran 27, 21 y 0.
+- El suelo solo se daña si la hoja lo toca de verdad, por petición del usuario. Los golpes en el cuerpo, la ejecución y los cuerpos que caen no dejan grietas. El dato es `suelo` en `ATAQUES` (reglas.ts), medido con el recorrido de la hoja: `fuerte3`, `caida`, el último golpe de `vendaval` y el tercero de `serie`.
+- En piedra seca saltan chispas y polvo; en un charco, casi todo es salpicadura. Las grietas se abren en abanico hacia donde iba el tajo, con luz del color del luchador que se apaga en 1,5 s, y quedan hasta reiniciar. En los tres golpes grandes además se levantan losas (`losas.ts`) unos 2,6 s. Sin anillos ni discos.
+
 ## Rendimiento del combate, 27-12-2026
 
 - Se conserva la resolución del lienzo, el antialiasing, la sombra de 4096 × 4096, el reflejo de 960 × 540 en cada fotograma y las seis capas de niebla. La simulación sigue a 120 pasos por segundo.
 - Las correcciones intermedias de la animación recalculan solo las ramas necesarias. Se sigue escribiendo la pose de los 69 huesos. Las piezas de un mismo luchador comparten la textura del esqueleto cuando coinciden los huesos y sus matrices inversas. Se libera al retirar la figura.
 - La escena actualiza sus matrices una vez para ambas cámaras. La niebla interpola una tabla de ruido precalculada y las ondas caducadas se omiten. Los golpes actualizan solo la región afectada de la textura de grietas. La pausa conserva la imagen y vuelve a dibujar al redimensionar la ventana o restaurar WebGL.
 - `three/pruebas/animacion.test.ts` compara las ramas con el recálculo completo en muestras de cada clip del GLB real, incluidos los huesos y el marco de la estela. Se permiten importaciones con extensión TypeScript para que Node pueda ejecutar la prueba sin empaquetar.
+
+### Segunda pasada para acercarse a 60 FPS sin reducir el detalle
+
+- La cámara principal y la del reflejo eligen por separado qué sectores de la plaza dibujar. Las cajas incluyen los tres vértices de cada cara y un margen para el viento en la vegetación. El pavimento del reflector usa el plano local XY. El reflejo mantiene su frecuencia y resolución. Se omiten las filas que el agua no puede leer, con margen para las ondas, el desenfoque y la inclinación de la cámara.
+- Las 17 piezas fijas de las ruinas proyectan su sombra en una sola llamada en la capa 1. Solo se descartan las caras que miran al sol durante todo su recorrido lineal. Si cambia la trayectoria solar hay que revisar este criterio en `sectores.ts`. Las columnas que se desvanecen, las telas y los luchadores siguen proyectando su propia sombra. El mapa conserva la profundidad y el filtrado PCF. Su anexo auxiliar de color pasa de RGBA8 a R8 y ahorra 48 MiB a 4096 × 4096.
+- Se calculan la posición y el parpadeo de los braseros fuera del cálculo por píxel. Se omiten las luces sin aporte sobre la piedra. Las llamas usan una esfera de visibilidad centrada a la altura del fuego.
+- Los luchadores agrupan los contornos compatibles y reutilizan la geometría sin dilatar para la profundidad. Se omiten lecturas de matrices con peso nulo. Al iniciar o reiniciar se libera la armadura anterior después del primer fotograma para conservar los programas gráficos ya compilados.
+- Para comparar versiones se usa una partida activa por vez, con el mismo ronin y dos rivales en la cuarta oleada, semilla 125, 60 fotogramas de calentamiento y 360 de combate. Se mide el tiempo real entre fotogramas aunque la simulación avance a intervalos fijos. Revisar el percentil 95 y los fotogramas de más de 33,4 ms además de los FPS. La carga de otros procesos afecta mucho al resultado.
+
+### Materiales de la Plaza del Ocaso
+
+- La caliza de las ruinas y el pavimento conservan las cinco muestras PCF de Three.js. Se rota el disco completo una vez por píxel y se evita evaluar las luces que no contribuyen. Revisar las sustituciones de los fragmentos de Three.js en `ocaso.ts` al actualizar la biblioteca.
+- El pavimento consulta la textura de grietas desde que se marca la primera losa hasta el reinicio. Calcula el bronce solo en las franjas de los anillos y la roseta. El canto sin reflejo omite la lectura y, donde las tres muestras del charco coinciden, basta una sola.
+- `ondas.ts` prepara las ondas activas antes de dibujar el agua. Conserva el orden, la precisión temporal de WebGL y el máximo de ocho. Las ondas más allá de 3,5 m ya tienen amplitud cero en float32. Las seis capas de niebla evitan las cuatro lecturas finales donde incluso la máxima densidad da opacidad cero.
+- Se conserva el orden de dibujo original y el muestreo del cielo. En diez vistas a 1920 × 1080 con los mismos efectos, incluidas grietas y fragmentos, el cambio máximo de los materiales fue de un nivel en un canal de 8 bits.
+
+### Estabilidad del combate a 2560 × 1440, 27-12-2026
+
+- `pose.ts` actualiza cada textura de huesos una vez por pose, también para los nudos del faldón. Three.js cambia el contador de fotograma al entrar en el reflejo. La señal para renovar la pose es la actualización de las matrices de la figura.
+- `instancias.ts` envía los intervalos modificados de chispas, polvo, salpicaduras, cascotes y losas. Se mantienen las capacidades, el orden de las transparencias y el movimiento. `pruebas/transferencias.test.ts` cubre el cierre del búfer circular y el uso de una pose desde varias cámaras.
+- Las grietas blancas sobre fondo negro opaco guardan la cobertura en el canal rojo. El lienzo se copia directamente a una textura R8 de 2048 × 2048, con los mismos mipmaps y anisotropía 4. Ahorra unos 16 MiB de textura. En Chrome con Metal coincidieron los píxeles de las diez vistas de control a 1440p, incluidos los impactos y el borrado.
+- En los descansos de la arena se prepara un rival por fotograma y se reserva su textura de huesos antes de aparecer. Al iniciar se retiene el material del guerrero del menú junto a los dos rivales de prueba, fuera de escena. Esto sustituye la espera de un fotograma al reiniciar. La katana puede tardar más en aparecer en el reflejo y provocaba dos recompilaciones.
+- Para ordenar la armadura y sus contornos, Three.js pedía una esfera por pieza animada al primer dibujo. Se copia la esfera de la geometría común. No se usa para recortar al luchador, que mantiene `frustumCulled = false`. En cinco reinicios a 1440p la mediana de tiempo de CPU dentro de `pinta()` del primer fotograma pasó de 57,9 a 4,1 ms.
+- Durante la carga se copia un píxel negro con el mismo procedimiento que se usará al marcar las losas. En la secuencia de la cuarta oleada a 1440p, el dibujo del primer impacto pasó de 103,5 a 4,7 ms de CPU. Las mediciones de CPU dentro de `pinta()` no incluyen el tiempo de presentar el fotograma. Medir también el intervalo real entre dibujos y anotar si Blender o Metal están trabajando a la vez.
+
+## Puños, patadas y técnicas, 27-12-2026
+
+- El usuario pidió golpes de puño y pie con técnicas avanzadas de artes marciales, efectos como los de la espada y las teclas M, coma y punto. El sonido, que estaba en M, pasó a N.
+- M: jab, directo, gancho y revés con giro. Coma: frontal, circular y giratoria; corriendo, voladora. Punto: tornado; tras un puño, dragón; tras una patada, barrido, que ignora la guardia. Se encadenan entre sí y con la espada. El reparto de golpes por tecla es propuesta de Claude.
+- No había patadas en los recursos CC0. `three/src/combate/marcial.ts` crea las once animaciones al cargar, con posturas clave y cinemática inversa sobre el esqueleto del guerrero. El cuerpo, el `.glb` y el `.fbx` no cambian: en Unreal habrá que exportar estos clips.
+- Mientras pelea con el cuerpo, el jugador empuña la katana del revés, pegada al antebrazo. Solo los usa el jugador; los rivales siguen igual.
+- Las estelas usan la pintura de la espada: los golpes que barren dejan un arco y los rectos dos cintas enroscadas. El impacto suelta astillas turquesa y aire, sin sangre. Sin anillos ni discos.
+- `desde` de cada golpe es el instante en que el puño o el pie llega al rival: si se adelanta, la imagen se congela antes del contacto.
+- De 40 partidas simuladas, machacar puños, patadas o técnicas no gana ninguna; esquivar casi todo peleando solo con el cuerpo gana 20 (con espada, 22).

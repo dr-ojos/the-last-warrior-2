@@ -1,4 +1,4 @@
-// Copia ligera de una armadura para el combate: npm run armadura -- ronin   ->   ../salida/web/ronin.glb
+// Copia ligera de una armadura para el combate: npm run armadura -- ronin   ->   ../salida/web/ronin.glb   (también shinobi, el traje de los rivales)
 // Una malla por material, menos triángulos y texturas de 2048. Sin la katana de la mano, que el combate pone aparte.
 import { statSync } from 'node:fs';
 import { mkdir } from 'node:fs/promises';
@@ -12,6 +12,8 @@ import sharp from 'sharp';
 const nombre = process.argv[2] ?? 'ronin', salida = resolve(import.meta.dirname, '../../salida'), de = resolve(salida, `armaduras/${nombre}.glb`), a = resolve(salida, `web/${nombre}.glb`);
 /** parte de los triángulos que se conserva y error máximo, respecto al tamaño de la malla; las luces son finas y se tocan poco */
 const DEJA = { neon: [.6, .0006], traje: [.5, .002], tela: [.45, .002], mimbre: [.5, .002] }, NORMAL = [.4, .002];
+/** el traje de los rivales sale varias veces a la vez: más ligero */
+const LIGERO = { shinobi: { placa: [.24, .003], cuerda: [.22, .004], tela: [.28, .003], traje: [.30, .003], mecanismo: [.22, .004], cuero: [.50, .002], piel: [.60, .002], cinta: [.70, .002] } }[nombre] ?? {};
 await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready]);
 const io = new NodeIO().registerExtensions([EXTMeshoptCompression, EXTTextureWebP]).registerDependencies({ 'meshopt.encoder': MeshoptEncoder });
 const doc = await io.read(de), raiz = doc.getRoot(), piel = raiz.listSkins()[0], grupos = new Map();
@@ -25,7 +27,8 @@ for (const n of raiz.listNodes()) {
 }
 const armazon = raiz.listNodes().find(n => n.listChildren().includes(piel.listJoints()[0]));
 for (const [material, partes] of grupos) {
-  const p = partes.length > 1 ? joinPrimitives(partes) : partes[0], [ratio, error] = DEJA[material.getName()] ?? NORMAL;
+  material.setName(material.getName().replace(/\.\d+$/, ''));      // Blender numera los nombres repetidos
+  const p = partes.length > 1 ? joinPrimitives(partes) : partes[0], [ratio, error] = LIGERO[material.getName()] ?? DEJA[material.getName()] ?? NORMAL;
   weldPrimitive(p); simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio, error }); despues += p.getIndices().getCount() / 3;
   if (!p.getAttribute('_FALDA').getArray().some(x => x > .5)) p.setAttribute('_FALDA', null);
   // el combate la dibuja con luz de corte neto: le bastan el color y el relieve

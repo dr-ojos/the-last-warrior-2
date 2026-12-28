@@ -3,7 +3,7 @@ import * as THREE from 'three';
 /** Recorta las mallas que rodean la arena sin dividirlas en más llamadas de dibujo.
  * Cada triángulo se asigna por su centro, pero la caja incluye sus tres vértices.
  * El índice se repite para poder cruzar el norte con un único intervalo. */
-export function agrupaSectores(o: THREE.Mesh, margen = 0) {
+export function agrupaSectores(o: THREE.Mesh, margen = 0, eje: 'y' | 'z' = 'z') {
   const g = o.geometry, p = g.attributes.position, indice = g.index;
   if (!indice || g.groups.length) return;
   const n = 32;
@@ -14,7 +14,7 @@ export function agrupaSectores(o: THREE.Mesh, margen = 0) {
     a.fromBufferAttribute(p, indice.getX(j));
     b.fromBufferAttribute(p, indice.getX(j + 1));
     c.fromBufferAttribute(p, indice.getX(j + 2));
-    const angulo = Math.atan2(a.z + b.z + c.z, a.x + b.x + c.x);
+    const angulo = Math.atan2(a[eje] + b[eje] + c[eje], a.x + b.x + c.x);
     const k = Math.floor((angulo / (2 * Math.PI) + 1) * n) % n;
     pertenencia[j / 3] = k;
     sectores[k].caja.expandByPoint(a).expandByPoint(b).expandByPoint(c);
