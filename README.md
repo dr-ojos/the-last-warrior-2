@@ -64,7 +64,7 @@ También hay código para mando, sin probar con uno.
 
 - `src/combate/reglas.ts` contiene todas las reglas y los números de vida, daño y tiempos. No depende de Three.js.
 - `src/combate/marcial.ts` construye las animaciones de puño y pie a partir de unas pocas posturas clave. Para retocar un golpe se cambian sus posturas; en la consola, `E.ficha('Marcial_Circular', [0, .23, .33])` las enseña sobre fondo claro.
-- `src/combate/impetu.ts` dibuja las ondas de choque de puños y patadas. El tamaño y el origen de cada una están en `GOLPES`.
+- `src/combate/impetu.ts` lanza hacia delante las ondas de choque de puños y patadas. El tamaño, el origen y la inclinación de cada una están en `GOLPES`.
 - `src/combate/cuerpo.ts` mueve el cuerpo sobre la animación: inercia, zancada, pies clavados, resortes al cargar y encajar golpes, mirada y torsión de los huesos.
 - El compás de cada golpe es su `curva` en `reglas.ts`: pares de segundos e instante de la animación. Más tiempo antes del tajo da más carga; menos durante el tajo, más pegada.
 - En la consola del navegador, con `npm run dev`: `const E = await combate.estudio(); E.mide()` dice si los pies patinan o se hunden y si alguna articulación da tirones. `E.poses` y `E.tira` sacan hojas de posturas.

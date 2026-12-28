@@ -1,7 +1,7 @@
-// La onda de choque de puños y patadas. En el contacto nace una ola de presión que se abre muy deprisa, dobla la imagen que tiene detrás y arrastra
-// aire desgarrado. El golpe lanza además un empujón hacia delante aunque no dé en nadie, y los grandes levantan otra ola por el suelo.
-// Todo crece con la distancia de la cámara, y sigue corriendo aunque el golpe detenga la imagen.
-// La ola no tiene contorno dibujado: se ve por lo que deforma, empuja más hacia donde va el golpe y su borde se rompe, para que no parezca un anillo.
+// La onda de choque de puños y patadas. En el contacto sale disparado un frente de presión en la dirección del golpe: una proa de aire que vuela
+// hacia delante, se abre, dobla la imagen que tiene detrás y deja jirones a su espalda. Sale aunque el golpe no dé en nadie, y los grandes
+// empujan además el polvo y el aire del suelo. Todo crece con la distancia de la cámara y sigue corriendo aunque el golpe detenga la imagen.
+// El frente tiene volumen y rumbo: no se abre en redondo ni lleva contorno dibujado. Se ve por lo que deforma, y su cola se deshace.
 import * as THREE from 'three';
 import type { Color3 } from './efectos';
 import type { Camino } from './figura';
@@ -15,41 +15,45 @@ const PINTA = /* glsl */`
   vec3 cuadro(vec2 p, float f){ return texture2D(mapa,vec2(p.x,(clamp(p.y,.01,.99)+f)/16.)).rgb; }
   vec3 flujo(vec2 p, float x){ float f = pow(x,.8)*15., i = floor(f); return mix(cuadro(p,i),cuadro(p,min(15.,i+1.)),f-i); }`;
 
-/** Lo que empuja cada golpe: radio de su ola en metros y de dónde sale (altura y distancia al cuerpo). */
+/** Lo que empuja cada golpe: tamaño de su frente en metros y de dónde sale (altura y distancia al cuerpo). */
 const GOLPES: Record<string, { talla: number; y: number; z: number; sube?: number }> = {
-  puno1: { talla: 1.15, y: 1.38, z: .8 }, puno2: { talla: 1.35, y: 1.38, z: .85 }, puno3: { talla: 1.5, y: 1.35, z: .7, sube: .9 }, puno4: { talla: 1.95, y: 1.4, z: .8 },
+  puno1: { talla: 1.15, y: 1.38, z: .8 }, puno2: { talla: 1.35, y: 1.38, z: .85 }, puno3: { talla: 1.5, y: 1.35, z: .7, sube: .5 }, puno4: { talla: 1.95, y: 1.4, z: .8 },
   pie1: { talla: 1.9, y: 1.1, z: 1 }, pie2: { talla: 2.0, y: 1.4, z: .95 }, pie3: { talla: 2.5, y: 1.4, z: 1 }, tornado: { talla: 2.7, y: 1.4, z: 1 }, voladora: { talla: 2.9, y: 1.15, z: 1.1 },
-  dragon: { talla: 2.7, y: 1.5, z: .6, sube: 1.35 }, barrido: { talla: 2.4, y: .25, z: .9 }
+  dragon: { talla: 2.7, y: 1.5, z: .6, sube: .7 }, barrido: { talla: 2.4, y: .25, z: .9 }
 };
-/** Desde este radio el golpe levanta también una ola por el suelo. */
+/** Desde este tamaño el golpe empuja también el aire del suelo. */
 const GRANDE = 1.8;
-interface Ola { p: THREE.Vector3; hacia: THREE.Vector3; /** 0 empuja a todos lados; 1, solo hacia delante */ rumbo: number; radio: number; avanza: number; vida: number; fuerza: number; tarde?: number }
+interface Ola { p: THREE.Vector3; hacia: THREE.Vector3; radio: number; /** metros que vuela hacia delante */ avanza: number; vida: number; fuerza: number; tarde?: number; /** altura del suelo, donde el frente se desvanece */ cota: number }
 type Bruma = (x: number, y: number, z: number, vx: number, vy: number, vz: number, dura: number, talla: number, color: string, a: number) => void;
 
 export class Impetu {
   readonly grupo = new THREE.Group(); /** dónde está la cámara */ readonly ojo = new V(); /** altura del suelo */ cota = 0;
-  private olas: Olas; /** las que corren por el suelo, por detrás de las piernas */ private rasas: Olas; private agujas: Agujas; private brota = 0; private talla = 1.3; private ultima = -1; private espera: { l: Luchador; a: Ataque; k: number }[] = []; private bruma: Bruma;
-  constructor(mapa: THREE.Texture, tiempo: { value: number }, bruma: Bruma) { this.bruma = bruma; const vista: Vista = { fondo: { value: new THREE.FramebufferTexture(1, 1) }, pantalla: { value: new THREE.Vector2(1, 1) }, copiada: -1 }; this.rasas = new Olas(tiempo, vista, true); this.olas = new Olas(tiempo, vista, false); this.agujas = new Agujas(mapa, tiempo); this.grupo.add(this.agujas.malla, this.rasas.malla, this.olas.malla); }
+  private olas: Olas; /** las que corren por el suelo */ private rasas: Olas; private agujas: Agujas; private brota = 0; private talla = 1.3; private ultimas: number[] = []; private espera: { l: Luchador; a: Ataque; k: number }[] = []; private bruma: Bruma;
+  constructor(mapa: THREE.Texture, tiempo: { value: number }, bruma: Bruma) { this.bruma = bruma; const vista: Vista = { fondo: { value: new THREE.FramebufferTexture(1, 1) }, pantalla: { value: new THREE.Vector2(1, 1) }, copiada: -1 }; this.rasas = new Olas(tiempo, vista, RASA, 8); this.olas = new Olas(tiempo, vista, PROA, 9); this.agujas = new Agujas(mapa, tiempo); this.grupo.add(this.agujas.malla, this.rasas.malla, this.olas.malla); }
   /** El golpe ha salido: su empujón espera al instante del contacto. `k`: cuánto crece por la distancia de la cámara */
   corte(l: Luchador, k: number) { const g = GOLPES[l.nombreAtaque!]; if (g) { this.talla = g.talla; this.espera.push({ l, a: l.ataque!, k }); } }
   private empuja(l: Luchador, k: number) {
     const g = GOLPES[l.nombreAtaque!], r = Math.sqrt(k), c = Math.cos(g.sube ?? 0), hacia = new V(Math.sin(l.giro) * c, Math.sin(g.sube ?? 0), Math.cos(l.giro) * c), p = new V(l.x + Math.sin(l.giro) * g.z, this.cota + l.y + g.y, l.z + Math.cos(l.giro) * g.z);
-    this.ultima = this.olas.pon({ p, hacia, rumbo: 1, radio: g.talla * r, avanza: g.talla * .38 * r, vida: .24 + g.talla * .07, fuerza: .95 });
+    this.ultimas = this.dispara(p, hacia, g.talla, r, .9);
   }
-  /** El golpe llega: la ola de presión, otra por el suelo si es grande (desde la cámara alta se estorbarían y queda una sola), y rayas de aire hacia donde empuja. */
+  /** Dos frentes seguidos hacia delante; el segundo, más corto, persigue al primero. */
+  private dispara(p: THREE.Vector3, hacia: THREE.Vector3, R: number, r: number, fuerza: number) {
+    const vida = .32 + R * .085; return [this.olas.pon({ p, hacia, radio: R * .74 * r, avanza: (.9 + R * 1.2) * r, vida, fuerza, cota: this.cota }), this.olas.pon({ p, hacia, radio: R * .46 * r, avanza: (.5 + R * .62) * r, vida: vida * .9, fuerza: fuerza * .75, tarde: .055, cota: this.cota })];
+  }
+  /** El golpe llega: el frente de presión, el aire y el polvo del suelo si es grande, y rayas de aire hacia donde empuja. */
   estalla(x: number, y: number, z: number, dir: number, sube: number, fuerte: boolean, color: Color3, k: number) {
-    const r = Math.sqrt(k), R = this.talla * (fuerte ? 1.15 : 1), vida = .26 + R * .09, eje = new V(Math.sin(dir), sube, Math.cos(dir)).normalize(), p = new V(x, y, z), bajo = y - this.cota < .6, alta = this.ojo.y - y > .6 * this.ojo.distanceTo(p);
-    this.olas.apaga(this.ultima); this.ultima = -1; this.espera.length = 0;      // si da en alguien, el estallido sustituye al empujón
-    if (!bajo) this.olas.pon({ p, hacia: eje, rumbo: .45, radio: R * r, avanza: R * .28 * r, vida, fuerza: fuerte ? 1.2 : 1 });
+    const r = Math.sqrt(k), R = this.talla * (fuerte ? 1.15 : 1), eje = new V(Math.sin(dir), Math.min(.8, sube), Math.cos(dir)).normalize(), p = new V(x, y, z), bajo = y - this.cota < .6, alta = this.ojo.y - y > .6 * this.ojo.distanceTo(p);
+    this.ultimas.forEach(i => this.olas.apaga(i)); this.ultimas = []; this.espera.length = 0;      // si da en alguien, su frente sustituye al que ya había salido
+    if (!bajo) this.dispara(p, eje, R, r, fuerte ? 1.25 : 1.05);
     if (R >= GRANDE) {
-      if (bajo || !alta) this.rasas.pon({ p: new V(x, this.cota + .10, z), hacia: new V(Math.sin(dir), 0, Math.cos(dir)), rumbo: .35, radio: R * 1.35 * r, avanza: 0, vida: vida * 1.25, fuerza: .85, tarde: .03 });
-      for (let i = 0, n = Math.round(9 + R * 4); i < n; i++) {      // el polvo corre por el suelo por delante de la ola
-        const a = dir + (i / n - .5) * 6.28 + Math.random() * .3, v = R * (1.6 + Math.random() * 1.5 + 1.2 * Math.max(0, Math.cos(a - dir))) * r; this.bruma(x + Math.sin(a) * .35, this.cota + .08, z + Math.cos(a) * .35, Math.sin(a) * v, .15 + Math.random() * .5, Math.cos(a) * v, .4 + Math.random() * .45, (.12 + Math.random() * .18) * r, '#a89f9c', .34);
+      if (bajo || !alta) this.rasas.pon({ p: new V(x, this.cota + .10, z), hacia: new V(Math.sin(dir), 0, Math.cos(dir)), radio: R * 1.15 * r, avanza: R * .9 * r, vida: .38 + R * .09, fuerza: 1, tarde: .03, cota: this.cota });      // desde la cámara alta se estorbarían
+      for (let i = 0, n = Math.round(9 + R * 4); i < n; i++) {      // el polvo corre por el suelo detrás del frente
+        const a = dir + (i / (n - 1) - .5) * 1.7 + (Math.random() - .5) * .25, v = R * (1.4 + Math.random() * 2.6) * r; this.bruma(x + Math.sin(a) * .35, this.cota + .08, z + Math.cos(a) * .35, Math.sin(a) * v, .12 + Math.random() * .4, Math.cos(a) * v, .4 + Math.random() * .45, (.12 + Math.random() * .18) * r, '#a89f9c', .34);
       }
     }
     const f = fuerte ? 1 : .62, n = fuerte ? 14 : 7, u = new V(Math.cos(dir), 0, -Math.sin(dir)), w = new V().crossVectors(eje, u), d = new V();
     for (let i = 0; i < n; i++) {
-      const an = i * 2.4 + Math.random() * .9, abre = .15 + .9 * Math.random() ** 1.2, larga = (.7 + 1.3 * Math.random() ** 2) * f * k;
+      const an = i * 2.4 + Math.random() * .9, abre = .06 + .55 * Math.random() ** 1.3, larga = (.7 + 1.3 * Math.random() ** 2) * f * k;
       d.copy(eje).multiplyScalar(Math.cos(abre)).addScaledVector(u, Math.sin(abre) * Math.cos(an)).addScaledVector(w, Math.sin(abre) * Math.sin(an)); if (d.y < 0 && y - this.cota < .8) d.y *= -.4;
       this.agujas.pon(x + d.x * .25, y + d.y * .25, z + d.z * .25, d, larga, (.007 + .012 * Math.random() ** 2) * k, (fuerte ? .28 : .2) + Math.random() * .12, i % 3 === 0 ? color.cuerpo : color.luz, 0);
     }
@@ -75,49 +79,79 @@ export class Impetu {
 
 /** la copia de la pantalla, común a todas las olas, y el fotograma en que se hizo */
 interface Vista { fondo: { value: THREE.FramebufferTexture }; pantalla: { value: THREE.Vector2 }; copiada: number }
-/** Las olas de presión. Cada una es un cuadro que mira a la cámara (o que yace en el suelo) y calcula la onda en su interior.
-    El perfil, un solo lomo que empuja hacia fuera, viene del ShockWaveEffect de pmndrs/postprocessing (licencia Zlib, ver HERRAMIENTAS.md).
-    Leen una copia de la pantalla que se hace una vez por fotograma y solo mientras hay alguna viva. */
-class Olas {
-  readonly malla: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>; private i = 0; private nuevos = 0; private ultimo = -99; private a: THREE.InstancedBufferAttribute[]; private tiempo: { value: number };
-  constructor(tiempo: { value: number }, vista: Vista, rasa: boolean) {
-    this.tiempo = tiempo; const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.instanceCount = OLAS;
-    this.a = ['sitio', 'hacia', 'medida', 'forma'].map(n => { const x = new THREE.InstancedBufferAttribute(new Float32Array(OLAS * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, x); return x; }); for (let i = 0; i < OLAS; i++) this.a[0].setW(i, -99);
-    const { fondo, pantalla } = vista, mide = new THREE.Vector2();
-    this.malla = new THREE.Mesh(g, new THREE.ShaderMaterial({
-      transparent: true, depthWrite: false, depthTest: rasa, toneMapped: false, side: THREE.DoubleSide, uniforms: { t: tiempo, fondo, pantalla, suelo: { value: rasa ? 1 : 0 } },      // las del aire van sin profundidad: al cortarse con el suelo dejarían un borde recto
-      vertexShader: /* glsl */`attribute vec4 sitio,hacia,medida,forma; uniform float t,suelo; varying vec2 q; flat varying vec2 centro,rumbo; flat varying float x,abre,tam,brio,lado,semilla;
-        void main(){ x = (t-sitio.w)/medida.z; q = position.xy; gl_Position = vec4(2.,2.,2.,1.); centro = rumbo = vec2(0.); abre = tam = brio = lado = semilla = 0.; if(x < 0. || x > 1.) return;
-          abre = (1.-exp(-5.*x))/.9933; brio = medida.w; lado = hacia.w; semilla = forma.x;
-          vec3 U = vec3(viewMatrix[0][0],viewMatrix[1][0],viewMatrix[2][0]), W = vec3(viewMatrix[0][1],viewMatrix[1][1],viewMatrix[2][1]); if(suelo > .5){ U = vec3(1.,0.,0.); W = vec3(0.,0.,1.); }
-          rumbo = vec2(dot(hacia.xyz,U),dot(hacia.xyz,W)); vec3 c = sitio.xyz+hacia.xyz*medida.y*abre; vec4 k = projectionMatrix*viewMatrix*vec4(c,1.);
-          centro = k.xy/k.w; tam = medida.x*projectionMatrix[1][1]*.5/k.w; gl_Position = projectionMatrix*viewMatrix*vec4(c+(U*q.x+W*q.y)*medida.x,1.); }`,
-      fragmentShader: /* glsl */`uniform sampler2D fondo; uniform vec2 pantalla; uniform float suelo; varying vec2 q; flat varying vec2 centro,rumbo; flat varying float x,abre,tam,brio,lado,semilla;
+const RUIDO = /* glsl */`
         float azar(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7))+semilla*57.)*43758.5453); }
-        float ruido(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(azar(i),azar(i+vec2(1.,0.)),f.x),mix(azar(i+vec2(0.,1.)),azar(i+vec2(1.,1.)),f.x),f.y); }
+        float ruido(vec2 p){ vec2 i = floor(p), f = fract(p); f = f*f*(3.-2.*f); return mix(mix(azar(i),azar(i+vec2(1.,0.)),f.x),mix(azar(i+vec2(0.,1.)),azar(i+vec2(1.,1.)),f.x),f.y); }`;
+const MIRA = /* glsl */`
+        vec3 mira(vec2 m){ vec2 uv = gl_FragCoord.xy/pantalla; m *= vec2(pantalla.y/pantalla.x,1.); return vec3(texture2D(fondo,uv-m*1.045).r,texture2D(fondo,uv-m).g,texture2D(fondo,uv-m*.955).b); }`;
+/** El frente que vuela: una proa abierta por detrás. `position.x` va de la punta (0) a la cola (1) y `position.y` da la vuelta al eje. */
+const PROA = {
+  lado: THREE.DoubleSide as THREE.Side,
+  geometria() {
+    const L = 14, A = 48, p: number[] = [], idx: number[] = [], g = new THREE.InstancedBufferGeometry(); for (let i = 0; i <= L; i++) for (let j = 0; j <= A; j++) p.push(i / L, j / A, 0);
+    for (let i = 0; i < L; i++) for (let j = 0; j < A; j++) { const a = i * (A + 1) + j, b = a + A + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+    g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(idx); return g;
+  },
+  vertexShader: /* glsl */`attribute vec4 sitio,hacia,medida,forma; uniform float t; varying vec2 vuelta; varying vec3 N,P; varying float u,alto,rota,tuerce; flat varying float x,tam,brio,semilla,fila;${RUIDO}
+        void main(){ x = (t-sitio.w)/medida.z; u = position.x; vuelta = vec2(0.); N = P = vec3(0.); alto = rota = tuerce = tam = brio = semilla = fila = 0.; gl_Position = vec4(2.,2.,2.,1.); if(x < 0. || x > 1.) return;
+          brio = medida.w; semilla = forma.x; float sale = (1.-exp(-2.6*x))/.9257, an = position.y*6.2831853, R = medida.x*(.22+.78*sale), fondoProa = R*(1.15+.5*sale);
+          vec3 F = hacia.xyz, A = normalize(cross(F,abs(F.y) > .9 ? vec3(1.,0.,0.) : vec3(0.,1.,0.))), B = cross(A,F), E = A*cos(an)+B*sin(an); vuelta = vec2(cos(an),sin(an)); rota = ruido(vuelta*3.+7.)*.6+ruido(vuelta*7.+31.)*.4; tuerce = ruido(vuelta*2.+u*2.)*2.6;
+          float w = max(u,.02), desvio = 1.+.10*sin(an*2.+semilla*40.)+.06*sin(an*5.+semilla*90.);                  // ni la proa es un círculo perfecto
+          vec3 q = sitio.xyz+F*(medida.y*sale-fondoProa*u*u)+E*R*desvio*pow(u,.8);
+          N = normalize((viewMatrix*vec4(F*(.8*R*pow(w,-.2))+E*2.*fondoProa*w,0.)).xyz); vec4 v = viewMatrix*vec4(q,1.); P = v.xyz; alto = q.y-forma.y;
+          fila = smoothstep(.55,.92,abs(dot((viewMatrix*vec4(F,0.)).xyz,normalize((viewMatrix*vec4(sitio.xyz,1.)).xyz))));      // 1 cuando el golpe se aleja en la línea de la mirada
+          tam = R*projectionMatrix[1][1]*.5/max(.5,-v.z); gl_Position = projectionMatrix*v; }`,
+  fragmentShader: /* glsl */`uniform sampler2D fondo; uniform vec2 pantalla; varying vec2 vuelta; varying vec3 N,P; varying float u,alto,rota,tuerce; flat varying float x,tam,brio,semilla,fila;${RUIDO}${MIRA}
+        void main(){
+          float fuerza = brio*pow(1.-x,.85);
+          if(fila < .5 && dot(N,P) > 0.) discard;      // solo la pared que mira a la cámara: las dos juntas hacían rejilla
+          float orilla = smoothstep(1.,mix(.42+.45*rota-.25*x,.70+.25*rota,fila),u)*smoothstep(0.,.14,fuerza)*smoothstep(.02,.35,alto); if(orilla < .01) discard;      // la cola se deshace y al suelo llega sin corte
+          vec3 n = normalize(N), v = normalize(-P); float canto = 1.-abs(dot(n,v)), lomo = smoothstep(.02,.55,canto)*smoothstep(1.,.35,u), aro = smoothstep(.12,.62,u)*smoothstep(1.,.72,u);
+          lomo = mix(lomo,aro,fila);      // de canto, la proa; por detrás, el hueco que abre en el aire      // el aire se comprime donde la proa se ve de canto
+          vec2 dir = n.xy/max(length(n.xy),.05); vec3 c = mira(dir*lomo*fuerza*mix((.75+.5*rota)*.46,.13,fila)*tam);
+          float cara = pow(smoothstep(.22,.95,canto),1.5)*smoothstep(.95,.30,u), vacio = smoothstep(.02,.20,canto)*smoothstep(.60,.28,canto);
+          cara = mix(cara,smoothstep(.40,.80,u)*smoothstep(1.,.82,u)*(.12+.38*rota),fila); vacio = mix(vacio,smoothstep(.02,.35,u)*smoothstep(.75,.40,u)*.7,fila); c = c*(1.+1.25*cara*fuerza-.45*vacio*fuerza)+vec3(.15,.21,.22)*cara*fuerza;
+          // jirones que corren de la punta a la cola: dicen hacia dónde va
+          float hilo = ruido(vuelta*mix(7.,12.,fila)+vec2(tuerce,u*2.6-x*6.))*.62+ruido(vuelta*mix(19.,31.,fila)+vec2(u*3.4-x*9.,tuerce*1.7))*.38;
+          float jiron = smoothstep(.42+.24*x,.76+.14*x,hilo)*smoothstep(.10,.55,rota)*smoothstep(.02,.25,u)*(.45+.75*lomo)+.60*cara*(.55+.75*rota);
+          gl_FragColor = vec4(mix(c,mix(vec3(.93,.99,1.),vec3(.62,.86,.88),x),min(.90,jiron*.85*min(1.2,fuerza))),orilla); }`
+};
+/** El aire que corre a ras de suelo, en abanico hacia delante. */
+const RASA = {
+  lado: THREE.DoubleSide as THREE.Side,
+  geometria() { const g = new THREE.InstancedBufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); return g; },
+  vertexShader: /* glsl */`attribute vec4 sitio,hacia,medida,forma; uniform float t; varying vec2 q; flat varying vec2 centro,rumbo; flat varying float x,abre,tam,brio,semilla;
+        void main(){ x = (t-sitio.w)/medida.z; q = position.xy; gl_Position = vec4(2.,2.,2.,1.); centro = rumbo = vec2(0.); abre = tam = brio = semilla = 0.; if(x < 0. || x > 1.) return;
+          abre = (1.-exp(-4.2*x))/.985; brio = medida.w; semilla = forma.x; rumbo = hacia.xz; vec3 c = sitio.xyz+hacia.xyz*medida.y*abre; vec4 k = projectionMatrix*viewMatrix*vec4(c,1.);
+          centro = k.xy/k.w; tam = medida.x*projectionMatrix[1][1]*.5/k.w; gl_Position = projectionMatrix*viewMatrix*vec4(c+vec3(q.x,0.,q.y)*medida.x,1.); }`,
+  fragmentShader: /* glsl */`uniform sampler2D fondo; uniform vec2 pantalla; varying vec2 q; flat varying vec2 centro,rumbo; flat varying float x,abre,tam,brio,semilla;${RUIDO}${MIRA}
         void main(){
           // La rugosidad y la dirección solo encogen el frente. Saltar el ruido
           // exterior antes de calcularlo, incluso mientras la ola está creciendo.
           float d = length(q); if(d > .93*abre+.00001) discard;
-          vec2 n = q/max(d,.001); float queda = pow(1.-x,1.15);
-          float a = dot(n,rumbo), manda = mix(1.,smoothstep(-.25,.85,a),lado);                                      // más fuerza hacia donde va el golpe
+          vec2 n = q/max(d,.001); float fuerza = smoothstep(.05,.85,dot(n,rumbo))*brio*pow(1.-x,1.15); if(fuerza < .003) discard;      // solo hacia delante
           float borde = ruido(n*2.6+7.)*.6+ruido(n*7.+31.)*.4;                                                       // sobre el círculo unidad: sin costura
-          float frente = .93*abre*(1.-.17*ruido(n*1.5+semilla*9.)-.025*borde)*mix(1.,.80+.20*manda,lado), grosor = .13+.13*abre, s = (frente-d)/grosor; if(s < 0. || s > 2.2) discard;
-          // un lomo de presión con la cara delantera casi vertical, y detrás la succión
-          float fuerza = manda*brio*queda;
+          float frente = .93*abre*(1.-.17*ruido(n*1.5+semilla*9.)-.025*borde), grosor = .13+.13*abre, s = (frente-d)/grosor; if(s < 0. || s > 2.2) discard;
           float orilla = smoothstep(0.,.05,s)*smoothstep(2.2,1.6,s)*smoothstep(0.,.12,fuerza); if(orilla < .01) discard;
+          // un lomo de presión con la cara delantera casi vertical, y detrás la succión
           float lomo = s < 1. ? .5-.5*cos(6.28318*pow(s,.55)) : 0., vacio = s > .75 ? sin(3.14159*clamp((s-.75)/1.45,0.,1.)) : 0.;
-          vec2 dir = (gl_FragCoord.xy/pantalla*2.-1.-centro)*vec2(pantalla.x/pantalla.y,1.); dir /= max(length(dir),.001);
-          vec2 mueve = dir*(lomo-.30*vacio)*fuerza*(.75+.5*borde)*tam*.17*vec2(pantalla.y/pantalla.x,1.), uv = gl_FragCoord.xy/pantalla;
-          vec3 c = vec3(texture2D(fondo,uv-mueve*1.045).r,texture2D(fondo,uv-mueve).g,texture2D(fondo,uv-mueve*.955).b);
-          // el aire comprimido coge luz en la cara y deja sombra detrás
+          vec2 dir = (gl_FragCoord.xy/pantalla*2.-1.-centro)*vec2(pantalla.x/pantalla.y,1.); dir /= max(length(dir),.001); vec3 c = mira(dir*(lomo-.30*vacio)*fuerza*(.75+.5*borde)*tam*.17);
           float cara = smoothstep(0.,.10,s)*smoothstep(.55,.10,s); c = c*(1.+1.1*cara*fuerza-.45*vacio*fuerza)+vec3(.13,.19,.20)*cara*fuerza;
-          // jirones: aire desgarrado que corre hacia fuera, más roto cuanto más viejo
           float largo = .35+1.25*ruido(n*9.+3.), tuerce = ruido(q*5.+x*2.)*2.4, hilo = ruido(n*11.+vec2(d*7.-x*5.,tuerce))*.6+ruido(n*29.+vec2(tuerce,d*15.))*.4;
           float jiron = smoothstep(.34+.34*x,.74+.16*x,hilo)*smoothstep(0.,.05,s)*pow(max(0.,1.-s/largo),1.2)+.55*smoothstep(0.,.05,s)*smoothstep(.30,.05,s)*smoothstep(.25,.6,borde);
-          vec3 tono = mix(vec3(.93,.99,1.),suelo > .5 ? vec3(.68,.63,.62) : vec3(.62,.86,.88),x); float vela = min(.92,jiron*(.85-.30*suelo)*min(1.2,fuerza)*1.1);
-          gl_FragColor = vec4(mix(c,tono,vela),orilla); }`      // la copia de la pantalla ya lleva el color de salida
-    })); this.malla.frustumCulled = false; this.malla.renderOrder = rasa ? 8 : 9; this.malla.layers.set(CAPA_AIRE);
+          gl_FragColor = vec4(mix(c,mix(vec3(.93,.99,1.),vec3(.68,.63,.62),x),min(.92,jiron*.60*min(1.2,fuerza))),orilla); }`
+};
+/** Los frentes de presión, todos los de una clase en una sola llamada. Leen una copia de la pantalla que se hace una vez por fotograma y solo
+    mientras hay alguno vivo. El perfil de la ola del suelo, un solo lomo que empuja hacia fuera, viene del ShockWaveEffect de
+    pmndrs/postprocessing (licencia Zlib, ver HERRAMIENTAS.md). */
+class Olas {
+  readonly malla: THREE.Mesh<THREE.InstancedBufferGeometry, THREE.ShaderMaterial>; private i = 0; private nuevos = 0; private ultimo = -99; private a: THREE.InstancedBufferAttribute[]; private tiempo: { value: number };
+  constructor(tiempo: { value: number }, vista: Vista, clase: typeof PROA, orden: number) {
+    this.tiempo = tiempo; const g = clase.geometria(); g.instanceCount = OLAS;
+    this.a = ['sitio', 'hacia', 'medida', 'forma'].map(n => { const x = new THREE.InstancedBufferAttribute(new Float32Array(OLAS * 4), 4).setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, x); return x; }); for (let i = 0; i < OLAS; i++) this.a[0].setW(i, -99);
+    const { fondo, pantalla } = vista, mide = new THREE.Vector2();
+    this.malla = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, toneMapped: false, side: clase.lado, uniforms: { t: tiempo, fondo, pantalla }, vertexShader: clase.vertexShader, fragmentShader: clase.fragmentShader }));      // la copia de la pantalla ya lleva el color de salida
+    this.malla.frustumCulled = false; this.malla.renderOrder = orden; this.malla.layers.set(CAPA_AIRE);
     this.malla.onBeforeRender = r => {
       if (r.getRenderTarget() || vista.copiada === r.info.render.frame) return; vista.copiada = r.info.render.frame; r.getDrawingBufferSize(mide);
       if (!mide.equals(pantalla.value)) { fondo.value.dispose(); fondo.value = new THREE.FramebufferTexture(mide.x, mide.y); fondo.value.minFilter = fondo.value.magFilter = THREE.LinearFilter; pantalla.value.copy(mide); }
@@ -126,7 +160,7 @@ class Olas {
   }
   pon(o: Ola) {
     const i = this.i = (this.i + 1) % OLAS, [sitio, hacia, medida, forma] = this.a, t = this.tiempo.value + (o.tarde ?? 0);
-    sitio.setXYZW(i, o.p.x, o.p.y, o.p.z, t); hacia.setXYZW(i, o.hacia.x, o.hacia.y, o.hacia.z, o.rumbo); medida.setXYZW(i, o.radio, o.avanza, o.vida, o.fuerza); forma.setXYZW(i, Math.random(), 0, 0, 0);
+    sitio.setXYZW(i, o.p.x, o.p.y, o.p.z, t); hacia.setXYZW(i, o.hacia.x, o.hacia.y, o.hacia.z, 0); medida.setXYZW(i, o.radio, o.avanza, o.vida, o.fuerza); forma.setXYZW(i, Math.random(), o.cota, 0, 0);
     this.nuevos = Math.min(OLAS, this.nuevos + 1); this.ultimo = Math.max(this.ultimo, t + o.vida); return i;
   }
   apaga(i: number) { if (i < 0) return; this.a[0].setW(i, -99); this.nuevos = Math.max(this.nuevos, (this.i - i + OLAS) % OLAS + 1); }
