@@ -41,14 +41,14 @@ export class Falda {
   /** el del cuerpo, con los nudos de la tela detrás */ readonly esqueleto: THREE.Skeleton;
   private rep: V[]; private p: V[]; private q: V[]; private nudos = Array.from({ length: N }, () => { const b = new THREE.Bone(); b.matrixAutoUpdate = b.matrixWorldAutoUpdate = false; return b; });
   private vert: number[] = []; private hori: number[] = []; private fuera: V[]; private holgura: number[][]; private pelvis: THREE.Object3D; private invPelvis: THREE.Matrix4;
-  private piernas: { a: THREE.Object3D; b: THREE.Object3D; ra: number; rb: number; A: V; B: V; A0: V; B0: V; A1: V; B1: V }[];
+  private piernas: { a: THREE.Object3D; b: THREE.Object3D; ra: number; rb: number; A: V; B: V; A0: V; B0: V; A1: V; B1: V; caja: THREE.Box3 }[];
   private listo = false; private t = 0; private antes = PASO; private marco = new THREE.Matrix4(); private marco0 = new THREE.Matrix4(); private pose = new THREE.Matrix4(); private giro = new THREE.Quaternion(); private recto = new THREE.Quaternion(); private meta = v(); private vel = v();
   constructor(patron: Patron, base: THREE.Skeleton) {
     this.rep = patron.reposo; this.p = this.rep.map(v); this.q = this.rep.map(v); const h = (n: string) => base.bones.findIndex(b => b.name === n), lugar = (n: string) => new THREE.Vector3().setFromMatrixPosition(base.boneInverses[h(n)].clone().invert());
     this.pelvis = base.bones[h('pelvis')]; this.invPelvis = base.boneInverses[h('pelvis')]; const cx = this.rep.slice(0, COLS).reduce((s, x) => s + x.x, 0) / COLS, cz = this.rep.slice(0, COLS).reduce((s, x) => s + x.z, 0) / COLS;
     this.fuera = this.rep.map(x => new THREE.Vector3(x.x - cx, 0, x.z - cz).normalize());
     for (let j = 0; j <= FILAS; j++) for (let i = 0; i < COLS; i++) { this.vert.push(j < FILAS ? this.rep[id(i, j)].distanceTo(this.rep[id(i, j + 1)]) : 0); this.hori.push(this.rep[id(i, j)].distanceTo(this.rep[id(i + 1, j)])); }
-    this.piernas = PIERNAS.map(([a, b, ra, rb]) => ({ a: base.bones[h(a)], b: base.bones[h(b)], ra, rb, A: v(), B: v(), A0: v(), B0: v(), A1: v(), B1: v() }));
+    this.piernas = PIERNAS.map(([a, b, ra, rb]) => ({ a: base.bones[h(a)], b: base.bones[h(b)], ra, rb, A: v(), B: v(), A0: v(), B0: v(), A1: v(), B1: v(), caja: new THREE.Box3() }));
     // de pie nada empuja: si la tela ya roza la pierna en reposo, ese roce se le perdona
     this.holgura = PIERNAS.map(([a, b, ra, rb]) => { const A = lugar(a), B = lugar(b), e = B.clone().sub(A), l = e.lengthSq(); return this.rep.map(x => { const t = THREE.MathUtils.clamp(_a.subVectors(x, A).dot(e) / l, 0, 1); return Math.min(0, x.distanceTo(_b.copy(A).addScaledVector(e, t)) - (ra + (rb - ra) * t)); }); });
     const inv = this.rep.map((_, k) => this.marca(this.rep, k, new THREE.Matrix4()).invert()); this.esqueleto = new EsqueletoDePose([...base.bones, ...this.nudos], [...base.boneInverses, ...inv]);
@@ -78,7 +78,13 @@ export class Falda {
     for (let e = 0; e < 16; e++) pose.elements[e] = this.marco0.elements[e] + (this.marco.elements[e] - this.marco0.elements[e]) * u;
     pose.decompose(_a, this.giro, _s); const pie = _y.set(0, 1, 0).applyQuaternion(this.giro).y, dePie = THREE.MathUtils.clamp(pie, 0, 1); _q.copy(this.giro).slerp(this.recto, .6 * dePie); this.giro.copy(_q);   // la tela cae a plomo aunque la cadera se incline
     const g = GRAVEDAD * (.2 + .8 * dePie), corre = Math.min(1, this.vel.length() / 6), t = this.t;
-    for (const c of this.piernas) { c.A.lerpVectors(c.A0, c.A1, u); c.B.lerpVectors(c.B0, c.B1, u); }
+    for (const c of this.piernas) {
+      c.A.lerpVectors(c.A0, c.A1, u);
+      c.B.lerpVectors(c.B0, c.B1, u);
+      // Las cinco iteraciones usan la misma cápsula. La holgura solo reduce
+      // el radio, así que toda posible colisión queda dentro de esta caja.
+      c.caja.set(c.A, c.A).expandByPoint(c.B).expandByScalar(Math.max(c.ra, c.rb) + 1e-6);
+    }
     for (let k = 0; k < N; k++) {
       const i = k % COLS, j = (k - i) / COLS, x = p[k]; if (!j) { x.copy(rep[k]).applyMatrix4(pose); q[k].copy(x); continue; }
       const y = j / FILAS; _d.subVectors(x, q[k]).multiplyScalar(razon); q[k].copy(x);
@@ -107,10 +113,12 @@ export class Falda {
     const k = (d - l) / d; A.addScaledVector(_a, k * parte); B.addScaledVector(_a, -k * (1 - parte));
   }
   /** Saca la tela de una pierna, siempre hacia el lado de fuera: si la pierna sube, queda por encima. */
-  private aparta(c: { ra: number; rb: number; A: V; B: V }, perdona: number[]) {
+  private aparta(c: { ra: number; rb: number; A: V; B: V; caja: THREE.Box3 }, perdona: number[]) {
     const e = _b.subVectors(c.B, c.A), l = Math.max(1e-6, e.lengthSq()), largo = Math.sqrt(l);
     for (let k = COLS; k < N; k++) {
-      const x = this.p[k], t = THREE.MathUtils.clamp(_d.subVectors(x, c.A).dot(e) / l, 0, 1), r = c.ra + (c.rb - c.ra) * t + perdona[k]; _d.addScaledVector(e, -t); const d2 = _d.lengthSq(); if (d2 >= r * r) continue;
+      const x = this.p[k];
+      if (!c.caja.containsPoint(x)) continue;
+      const t = THREE.MathUtils.clamp(_d.subVectors(x, c.A).dot(e) / l, 0, 1), r = c.ra + (c.rb - c.ra) * t + perdona[k]; _d.addScaledVector(e, -t); const d2 = _d.lengthSq(); if (d2 >= r * r) continue;
       _n.copy(this.fuera[k]).applyQuaternion(this.giro).addScaledVector(ARRIBA, .5); _n.addScaledVector(e, -_n.dot(e) / l); const n = _n.length(), d = Math.sqrt(d2);
       if (n > .15 && _d.dot(_n) < 0) { _n.divideScalar(n); const s = _d.dot(_n); x.addScaledVector(_n, Math.min(.05, -s + Math.sqrt(Math.max(0, s * s - d2 + r * r)))); }
       else if (d > 1e-4) x.addScaledVector(_d, (r - d) / d); else x.addScaledVector(_n, r / (n || largo));

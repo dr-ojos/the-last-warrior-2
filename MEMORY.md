@@ -137,6 +137,14 @@ Son preferencias que el usuario dio allí. Confírmalas si este juego toma otro 
 - Para ordenar la armadura y sus contornos, Three.js pedía una esfera por pieza animada al primer dibujo. Se copia la esfera de la geometría común. No se usa para recortar al luchador, que mantiene `frustumCulled = false`. En cinco reinicios a 1440p la mediana de tiempo de CPU dentro de `pinta()` del primer fotograma pasó de 57,9 a 4,1 ms.
 - Durante la carga se copia un píxel negro con el mismo procedimiento que se usará al marcar las losas. En la secuencia de la cuarta oleada a 1440p, el dibujo del primer impacto pasó de 103,5 a 4,7 ms de CPU. Las mediciones de CPU dentro de `pinta()` no incluyen el tiempo de presentar el fotograma. Medir también el intervalo real entre dibujos y anotar si Blender o Metal están trabajando a la vez.
 
+### Tirones de animación e interfaz, 27-12-2026
+
+- Cada cuerpo reutiliza los vectores y cuaterniones de apoyo de los pies. Se mide el sombrero una sola vez por modelo y se reutilizan los objetos auxiliares del agarre y del brillo de la hoja.
+- La tela calcula una caja por cápsula al interpolar la pierna. En cada una de las cinco iteraciones se comprueba la posición actual de cada nudo contra la caja antes del cálculo de contacto. Se conservan los 140 nudos, los pasos de simulación y la corrección de penetración.
+- Los avisos de herida y cansancio se reinician con Web Animations. Se conservan los 500 y 250 ms y la aceleración de cada tramo. Dos golpes y dos avisos repetidos dieron la misma opacidad y color en cinco instantes, con cero lecturas de `offsetWidth` frente a cuatro.
+- Para comparar la animación entre versiones hay que fijar también la variación aleatoria de los golpes. Coincidieron las matrices de los luchadores, la tela y la espada en 108 muestras de una secuencia de 540 pasos, y las diez vistas de control a 2560 × 1440.
+- Medición tras terminar Blender, con Chrome sobre Metal en el Apple M5 y MSAA 4×. En la cuarta oleada con dos rivales se midieron 60 FPS en 1200 intervalos reales y ninguno pasó de 20 ms. Con el reloj del juego, en las sesiones de 3600, 5400 y 7200 intervalos se midieron 57,04, 58,58 y 58,39 FPS respectivamente. Persisten ráfagas de tirones. La actividad de otros procesos varió entre pruebas, así que estas cifras no aíslan la ganancia del código.
+
 ## Puños, patadas y técnicas, 27-12-2026
 
 - El usuario pidió golpes de puño y pie con técnicas avanzadas de artes marciales, efectos como los de la espada y las teclas M, coma y punto. El sonido, que estaba en M, pasó a N.

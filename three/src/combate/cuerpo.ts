@@ -109,6 +109,13 @@ export class Cuerpo {
   private m: Movimientos; private huesos: THREE.Object3D[]; private raiz: THREE.Object3D; private q: THREE.Quaternion[]; private meta: THREE.Quaternion[]; private antes: THREE.Quaternion[]; private antes2: THREE.Quaternion[]; /** la última postura dibujada, con todas las capas */ private vista: THREE.Quaternion[]; private cadVista = new V(); private pisaba = false; private wq: THREE.Quaternion[]; private wp: THREE.Vector3[];
   private cad = new V(); private cadMeta = new V(); private cadAntes = new V(); private cadAntes2 = new V(); private restos: Resto[]; private restoCad = [new Resto(), new Resto(), new Resto()]; private tResto = 9; private dtAntes = 1 / 60;
   private llave = ''; private ciclo = 0; private reposa = Math.random() * 9; private desvio = 0; private atras = false; private rapidez = 0; private pies: [Pie, Pie]; private vx = 0; private vz = 0; private lx?: number; private lz = 0; private ax = 0; private az = 0;
+  // La corrección de cadera cambia la postura. Conservar los apoyos originales
+  // en memoria propia de cada luchador para reutilizarlos en el siguiente paso.
+  private readonly apoyos = {
+    bola: PATAS.map(() => new V()), tob: PATAS.map(() => new V()),
+    pieQ: PATAS.map(() => new Q()), bolaQ: PATAS.map(() => new Q()),
+    metas: PATAS.map(() => new V())
+  };
   private inclina = new Muelle(2.6, .72); private ladea = new Muelle(2.4, .7); private hunde = new Muelle(4.2, .62); private tira = new Muelle(4.6, .55); private empuja = new Muelle(4.4, .6); private cede = [new Muelle(3.1, .33), new Muelle(3.1, .33), new Muelle(2.8, .36)]; private latiga = [new Muelle(4.2, .3), new Muelle(4.2, .3)]; private cadX = new Muelle(2.9, .5); private cadZ = new Muelle(2.9, .5); private baja = 0; private zancada = 1; private cambia = false; private ojos = new V(); private largo: number;
   /** lo que las capas mueven el pecho respecto a la animación pura: sirve para llevar la estela con la hoja */
   readonly marco = new THREE.Matrix4(); private pechoPuro = new THREE.Matrix4();
@@ -175,10 +182,21 @@ export class Cuerpo {
     if (dt > 1e-4) { for (let k = 0; k < N; k++) { this.antes2[k].copy(this.antes[k]); this.antes[k].copy(this.q[k]); } this.cadAntes2.copy(this.cadAntes); this.cadAntes.copy(this.cad); this.dtAntes = dt; }
     this.fk(); this.pechoPuro.compose(this.wp[i.spine_03], this.wq[i.spine_03], v5.set(1, 1, 1));
     // 3 · la cadera apunta hacia donde camina y la espalda deshace el giro
-    if (Math.abs(this.desvio) > .01) { this.gira(iP, q1.setFromAxisAngle(ARRIBA, this.desvio).clone()); this.reparte(['spine_01', 'spine_02', 'spine_03'], [.34, .33, .33], 0, 0, -this.desvio); }
+    if (Math.abs(this.desvio) > .01) { this.gira(iP, q1.setFromAxisAngle(ARRIBA, this.desvio)); this.reparte(['spine_01', 'spine_02', 'spine_03'], [.34, .33, .33], 0, 0, -this.desvio); }
     // pies de la animación, antes de que las capas muevan el cuerpo
     const G = this.raiz.rotation.y, sg = Math.sin(G), cg = Math.cos(G), corre = this.rapidez, k = camina ? this.zancada : 1, ds = Math.sin(this.desvio), dc = Math.cos(this.desvio), quieto = suave(corre, .1, .5);
-    const bola = PATAS.map(p => this.wp[i['ball_' + p]].clone()), tob = PATAS.map((p, n) => { const w = this.wp[i['foot_' + p]].clone(), b = bola[n]; if (camina && quieto > 0) { const r = ((b.x - this.wp[iP].x) * ds + (b.z - this.wp[iP].z) * dc) * (k - 1) * quieto; for (const x of [w, b]) { x.x += ds * r; x.z += dc * r; } } return w; }), pieQ = PATAS.map(p => this.wq[i['foot_' + p]].clone()), bolaQ = PATAS.map(p => this.wq[i['ball_' + p]].clone());
+    const { bola, tob, pieQ, bolaQ } = this.apoyos;
+    if (firme) for (let n = 0; n < PATAS.length; n++) {
+      const pie = i['foot_' + PATAS[n]], punta = i['ball_' + PATAS[n]];
+      const b = bola[n].copy(this.wp[punta]), w = tob[n].copy(this.wp[pie]);
+      pieQ[n].copy(this.wq[pie]);
+      bolaQ[n].copy(this.wq[punta]);
+      if (camina && quieto > 0) {
+        const r = ((b.x - this.wp[iP].x) * ds + (b.z - this.wp[iP].z) * dc) * (k - 1) * quieto;
+        w.x += ds * r; w.z += dc * r;
+        b.x += ds * r; b.z += dc * r;
+      }
+    }
     // 4 · resortes del tronco
     const af = (this.ax * sg + this.az * cg) / escala, al = (this.ax * cg - this.az * sg) / escala, vf = this.vx * sg + this.vz * cg;
     let carga = 0, suelta = 0; if (l.ataque) { const g = l.ataque.golpes, s = g.find(x => l.tClip < x.hasta + .06), f = s?.fuerte ? 1.35 : 1; if (s) { suelta = suave(l.tClip, s.desde - .05, s.desde + .02) * f; carga = (1 - suelta / f) * suave(l.tClip, s.desde - .24, s.desde - .07) * f; } }
@@ -186,13 +204,13 @@ export class Cuerpo {
     const c0 = this.cede[0].paso(0, dt), c1 = this.cede[1].paso(0, dt), c2 = this.cede[2].paso(0, dt), h0 = this.latiga[0].paso(0, dt), h1 = this.latiga[1].paso(0, dt), cx = this.cadX.paso(0, dt), cz = this.cadZ.paso(0, dt);
     if (firme) {
       const aire = Math.sin(this.reposa * 1.9) * .5 + .5, peso = Math.sin(this.reposa * .73) * (1 - quieto); this.mueve(iP, cx + peso * .012, -hu - aire * .006, cz + em + (in_ * .30));
-      this.gira(iP, q1.setFromAxisAngle(LADO, in_ * .55 + ti * .3).multiply(q2.setFromAxisAngle(v1.set(0, 0, 1), la * .6 + peso * .012)).clone());
+      this.gira(iP, q1.setFromAxisAngle(LADO, in_ * .55 + ti * .3).multiply(q2.setFromAxisAngle(v1.set(0, 0, 1), la * .6 + peso * .012)));
       this.reparte(['spine_01', 'spine_02', 'spine_03'], [.28, .34, .38], in_ * .45 + ti * .7 + c0 * .88 + (aire - .5) * .035, la * .4 + c1 * .88 - peso * .02, c2 * .8); this.reparte(['neck_01', 'head'], [.4, .6], h0 * .55 - in_ * .7 - ti * .6 - (aire - .5) * .03, h1 * .55 - la * .8, 0);
     } else this.reparte(['spine_02', 'head'], [.5, .5], c0 * .2, c1 * .2, 0);
     // 5 · la mirada
     { const cab = i.head, f = v1.set(0, 0, 1).applyQuaternion(q1.copy(this.m.reposo[cab]).invert()).applyQuaternion(this.wq[cab]).normalize(); let w = 0; v2.copy(f);
       if (mira && firme) { this.aCuerpo(mira, v2, escala).sub(this.wp[cab]).normalize(); const pecho = v3.set(0, 0, 1).applyQuaternion(q1.copy(this.m.reposo[i.spine_03]).invert()).applyQuaternion(this.wq[i.spine_03]).normalize(), ang = pecho.angleTo(v2); w = (en === 'aturdido' ? 0 : en === 'herido' ? .25 : .85) * (1 - suave(ang, 1.5, 2.3)); if (ang > 1.15) v2.lerp(pecho, 1 - 1.15 / ang).normalize(); }
-      v3.crossVectors(f, v2); const s = v3.length(), an = Math.atan2(s, f.dot(v2)) * w; if (s > 1e-5) v3.multiplyScalar(an / s); else v3.set(0, 0, 0); this.ojos.lerp(v3, 1 - Math.exp(-11 * dt)); const g = this.ojos.length(); if (g > .002) { v4.copy(this.ojos).divideScalar(g); this.gira(i.neck_01, q1.setFromAxisAngle(v4, g * .4).clone()); this.gira(cab, q1.setFromAxisAngle(v4, g * .6).clone()); } }
+      v3.crossVectors(f, v2); const s = v3.length(), an = Math.atan2(s, f.dot(v2)) * w; if (s > 1e-5) v3.multiplyScalar(an / s); else v3.set(0, 0, 0); this.ojos.lerp(v3, 1 - Math.exp(-11 * dt)); const g = this.ojos.length(); if (g > .002) { v4.copy(this.ojos).divideScalar(g); this.gira(i.neck_01, q1.setFromAxisAngle(v4, g * .4)); this.gira(cab, q1.setFromAxisAngle(v4, g * .6)); } }
     // 6 · los pies
     if (firme) this.planta(tob, bola, pieQ, bolaQ, apoyo, dt, escala, camina && corre > .35, camina && corre > 1.7); else {
       this.pies.forEach((p, k) => { const b = this.wp[i['ball_' + PATAS[k]]]; p.clavado = false; p.paso = -1; p.ex = p.ez = p.eg = 0; p.wx = l.x + (cg * b.x + sg * b.z) * escala; p.wz = l.z + (cg * b.z - sg * b.x) * escala; }); this.baja = 0; this.cambia = false;
@@ -204,7 +222,7 @@ export class Cuerpo {
   private aCuerpo(p: THREE.Vector3, sale: THREE.Vector3, escala: number) { return sale.copy(p).sub(this.raiz.position).applyAxisAngle(ARRIBA, -this.raiz.rotation.y).divideScalar(escala); }
 
   private planta(tob: THREE.Vector3[], bola: THREE.Vector3[], pieQ: THREE.Quaternion[], bolaQ: THREE.Quaternion[], apoyo: [number, number], dt: number, escala: number, andando: boolean, corriendo: boolean) {
-    const { i } = this.m, G = this.raiz.rotation.y, s = Math.sin(G), c = Math.cos(G), R = this.raiz.position, metas: THREE.Vector3[] = [];
+    const { i } = this.m, G = this.raiz.rotation.y, s = Math.sin(G), c = Math.cos(G), R = this.raiz.position, metas = this.apoyos.metas;
     this.pies.forEach((p, k) => {
       const t = tob[k], b = bola[k], ax = R.x + (c * b.x + s * b.z) * escala, az = R.z + (c * b.z - s * b.x) * escala, aire = b.y - this.m.reposoP[i['ball_' + PATAS[k]]].y, otro = this.pies[1 - k]; let alza = 0;
       if (this.cambia && !p.clavado && p.paso < 0 && p.wx !== undefined) { p.ex = p.wx - ax; p.ez = p.wz - az; }
@@ -216,16 +234,16 @@ export class Cuerpo {
         else if (!andando && lejos > .02 && lejos < .17) { const f = Math.exp(-1.2 * dt); p.x = ax + p.ex * f; p.z = az + p.ez * f; }
       } else { p.clavado = false; const f = Math.exp(-dt / .075); p.ex *= f; p.ez *= f; p.eg *= f; }
       // lo que queda fijo es la bola del pie: el talón se levanta girando sobre ella
-      const m = v1.subVectors(t, b).applyAxisAngle(ARRIBA, p.eg).add(b).clone(); m.x += (c * p.ex - s * p.ez) / escala; m.y += alza; m.z += (s * p.ex + c * p.ez) / escala; if (Math.abs(p.eg) > .001) { q1.setFromAxisAngle(ARRIBA, p.eg); pieQ[k].premultiply(q1); bolaQ[k].premultiply(q1); }
-      m.y += Math.max(0, -this.suela(k, m, pieQ[k], bolaQ[k])); metas.push(m); p.wx = ax + p.ex; p.wz = az + p.ez;
+      const m = metas[k].subVectors(t, b).applyAxisAngle(ARRIBA, p.eg).add(b); m.x += (c * p.ex - s * p.ez) / escala; m.y += alza; m.z += (s * p.ex + c * p.ez) / escala; if (Math.abs(p.eg) > .001) { q1.setFromAxisAngle(ARRIBA, p.eg); pieQ[k].premultiply(q1); bolaQ[k].premultiply(q1); }
+      m.y += Math.max(0, -this.suela(k, m, pieQ[k], bolaQ[k])); p.wx = ax + p.ex; p.wz = az + p.ez;
     });
     this.cambia = false;
     // la cadera baja lo justo para que ninguna pierna se estire del todo
     let falta = 0; const L = this.largo * .985; PATAS.forEach((p, k) => { if (corriendo && !this.pies[k].clavado) return; /* la pierna que vuela no tira de la cadera: eso daba saltitos */ const h = this.wp[i['thigh_' + p]], d = Math.hypot(h.x - metas[k].x, h.z - metas[k].z); falta = Math.max(falta, h.y - (metas[k].y + Math.sqrt(Math.max(.05, L * L - d * d)))); }); falta = Math.min(corriendo ? .012 : .32, falta); this.baja += (falta - this.baja) * (1 - Math.exp(-(falta > this.baja ? 26 : 9) * dt)); if (this.baja > .001) { this.mueve(i.pelvis, 0, -this.baja, 0); this.fk(); }
     PATAS.forEach((p, k) => {
       const a = i['thigh_' + p], b = i['calf_' + p], e = i['foot_' + p], bo = i['ball_' + p], A = this.wp[a], B = this.wp[b], C = this.wp[e], l1 = A.distanceTo(B), l2 = B.distanceTo(C), u = v1.subVectors(metas[k], A), d = tope(u.length(), Math.abs(l1 - l2) + .03, (l1 + l2) * .998); u.normalize();
-      const g = q1.setFromUnitVectors(v2.subVectors(C, A).normalize(), u).clone(), rod = v3.subVectors(B, A).applyQuaternion(g); rod.addScaledVector(v5.set(0, 0, 1).applyQuaternion(q2.copy(this.m.reposo[a]).invert()).applyQuaternion(this.wq[a]).applyQuaternion(g), .06); rod.addScaledVector(u, -rod.dot(u)); /* con la pierna casi recta manda el frente del muslo */ rod.normalize(); const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), dir = v4.copy(u).multiplyScalar(x).addScaledVector(rod, h).normalize();
-      const g1 = q2.setFromUnitVectors(v5.subVectors(B, A).applyQuaternion(g).normalize(), dir).multiply(g).clone(); this.gira(a, g1); const meta = v2.copy(A).addScaledVector(u, d); this.gira(b, q1.setFromUnitVectors(v3.subVectors(this.wp[e], this.wp[b]).normalize(), v4.subVectors(meta, this.wp[b]).normalize()).clone());
+      const g = q1.setFromUnitVectors(v2.subVectors(C, A).normalize(), u), rod = v3.subVectors(B, A).applyQuaternion(g); rod.addScaledVector(v5.set(0, 0, 1).applyQuaternion(q2.copy(this.m.reposo[a]).invert()).applyQuaternion(this.wq[a]).applyQuaternion(g), .06); rod.addScaledVector(u, -rod.dot(u)); /* con la pierna casi recta manda el frente del muslo */ rod.normalize(); const x = (l1 * l1 - l2 * l2 + d * d) / (2 * d), h = Math.sqrt(Math.max(0, l1 * l1 - x * x)), dir = v4.copy(u).multiplyScalar(x).addScaledVector(rod, h).normalize();
+      const g1 = q2.setFromUnitVectors(v5.subVectors(B, A).applyQuaternion(g).normalize(), dir).multiply(g); this.gira(a, g1); const meta = v2.copy(A).addScaledVector(u, d); this.gira(b, q1.setFromUnitVectors(v3.subVectors(this.wp[e], this.wp[b]).normalize(), v4.subVectors(meta, this.wp[b]).normalize()));
       this.q[e].copy(q1.copy(this.wq[b]).invert().multiply(pieQ[k])); this.fk(this.m.ramas[e]); this.q[bo].copy(q1.copy(this.wq[e]).invert().multiply(bolaQ[k])); this.fk(this.m.ramas[bo]);
     });
   }

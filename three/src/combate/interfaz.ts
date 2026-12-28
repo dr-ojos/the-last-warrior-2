@@ -10,7 +10,23 @@ function texto(id: string, valor: string) {
 }
 const nodo = (clase: string, padre: HTMLElement, texto = '') => { const n = document.createElement('div'); n.className = clase; n.textContent = texto; padre.append(n); return n; };
 interface Barra { caja: HTMLElement; vida: HTMLElement; resto: HTMLElement; temple: HTMLElement; aviso: HTMLElement; vista: number }
+// Repetir el destello sin forzar un cálculo de layout en medio del golpe.
+// La aceleración CSS por tramo es la misma que en los fotogramas clave.
+function destello(n: HTMLElement, cuadros: Keyframe[], duration: number) {
+  const animacion = new Animation(new KeyframeEffect(n, cuadros, { duration }), document.timeline);
+  return () => {
+    animacion.cancel();
+    animacion.play();
+  };
+}
+
 export class Interfaz {
+  readonly herida = destello($('herida'), [{ opacity: 1, easing: 'ease' }, { opacity: 0 }], 500);
+  readonly cansancio = destello($('aguante').parentElement!, [
+    { easing: 'ease', borderColor: 'var(--tinta)' },
+    { easing: 'ease', borderColor: 'var(--aire)' },
+    { borderColor: 'var(--tinta)' }
+  ], 250);
   private barras = new Map<number, Barra>(); private v = new THREE.Vector3(); private resto = 1; private restoJefe = 1; private cifras: { n: HTMLElement; p: THREE.Vector3; t: number }[] = []; private aviso = 0;
   private pon(n: HTMLElement, p: THREE.Vector3, c: THREE.Camera) { this.v.copy(p).project(c); const dentro = this.v.z < 1 && Math.abs(this.v.x) < 1.1 && Math.abs(this.v.y) < 1.1; n.style.transform = `translate(${((this.v.x + 1) / 2 * innerWidth).toFixed(1)}px,${((1 - this.v.y) / 2 * innerHeight).toFixed(1)}px)`; n.style.visibility = dentro ? 'visible' : 'hidden'; }
   limpia() { this.barras.forEach(b => b.caja.remove()); this.barras.clear(); this.cifras.forEach(c => c.n.remove()); this.cifras = []; this.resto = this.restoJefe = 1; }
@@ -19,7 +35,10 @@ export class Interfaz {
     $('vida').style.transform = `scaleX(${x})`; $('vida-resto').style.transform = `scaleX(${this.resto})`; $('aguante').style.transform = `scaleX(${p.aguante / p.aguanteMax})`; $('estado').classList.toggle('grave', x < .3 && x > 0); $('estado').classList.toggle('sin-aire', p.aguante <= 0);
     texto('vida-n', `${Math.ceil(yo.vida)} / ${yo.vidaMax}`);
     texto('oleada', p.oleada ? `Oleada ${p.oleada} de ${OLEADAS.length}` : '');
-    const jefe = p.rivales.find(r => r.tipo === 'campeon'); $('jefe').hidden = !jefe || jefe.estado === 'muerto' && jefe.t > 2; if (jefe) { this.restoJefe = baja(this.restoJefe, jefe.vida / jefe.vidaMax); $('jefe-vida').style.transform = `scaleX(${jefe.vida / jefe.vidaMax})`; $('jefe-resto').style.transform = `scaleX(${this.restoJefe})`; }
+    const jefe = p.rivales.find(r => r.tipo === 'campeon');
+    const barra = $('jefe'), oculto = !jefe || jefe.estado === 'muerto' && jefe.t > 2;
+    if (barra.hidden !== oculto) barra.hidden = oculto;
+    if (jefe) { this.restoJefe = baja(this.restoJefe, jefe.vida / jefe.vidaMax); $('jefe-vida').style.transform = `scaleX(${jefe.vida / jefe.vidaMax})`; $('jefe-resto').style.transform = `scaleX(${this.restoJefe})`; }
     if (jefe) $('jefe-temple').style.transform = `scaleX(${jefe.estado === 'rendido' ? 1 - jefe.t / jefe.dura : jefe.estado === 'rematado' ? 0 : jefe.temple / FICHAS.campeon.temple})`;
     const vivas = new Set<number>(), presa = p.remate ? undefined : p.rendidoCerca();
     for (const r of p.rivales) {

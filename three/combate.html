@@ -13,7 +13,6 @@ canvas{display:block;outline:0}h1,h2,p{margin:0}
 .riel>div,.marco>div{position:absolute;inset:0;transform-origin:left}
 #vida,#jefe-vida,.lleno{background:var(--sangre)}#vida-resto,#jefe-resto,.resto{background:var(--hueso)}#aguante{background:var(--aire)}
 .grave #vida{animation:late .7s infinite alternate}@keyframes late{to{background:#ff7a6b}}.sin-aire #aguante{background:#8b7f6c}
-.falta .fino{animation:falta .25s}@keyframes falta{50%{border-color:var(--aire)}}
 #oleada{position:absolute;right:28px;top:22px;font-weight:700;text-shadow:0 1px 3px #000c}
 #jefe{position:absolute;left:50%;top:26px;width:min(620px,56vw);translate:-50%;display:grid;gap:6px;text-align:center;font-weight:800;font-style:italic;font-size:19px;text-shadow:0 1px 4px #000c}
 .rival,.cifra{position:absolute;left:0;top:0;will-change:transform}
@@ -24,7 +23,7 @@ canvas{display:block;outline:0}h1,h2,p{margin:0}
 .aturdido .marco{border-color:var(--aire)}.mira{display:none;position:absolute;left:-7px;top:-15px;width:14px;height:10px;background:var(--hueso);clip-path:polygon(0 0,50% 45%,100% 0,50% 100%)}.fijado .mira{display:block}
 .cifra{font-weight:800;font-style:italic;font-size:21px;text-shadow:-1px -1px 0 var(--tinta),1px -1px 0 var(--tinta),-1px 1px 0 var(--tinta),2px 2px 0 var(--tinta)}.cifra.mia{color:#ff8b7d}.cifra.critica{color:#ffd27a;font-size:30px}.cifra.parada{color:#cfe0ff;font-size:19px}
 #aviso{position:absolute;left:50%;top:24%;translate:-50% 0;text-align:center;opacity:0;transition:opacity .35s;text-shadow:0 2px 14px #000a}#aviso.ve{opacity:1}.grande{font-weight:800;font-style:italic;font-size:clamp(38px,6vw,72px);line-height:1;letter-spacing:-.02em;white-space:nowrap}.chico{font-size:18px;margin-top:8px}
-#herida{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,#0000 52%,#8d0a1ab0)}#herida.ve{animation:herida .5s}@keyframes herida{0%{opacity:1}100%{opacity:0}}
+#herida{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,#0000 52%,#8d0a1ab0)}
 .pantalla{position:fixed;inset:0;display:grid;align-content:center;justify-items:start;gap:22px;padding:6vh 7vw;overflow:auto;background:linear-gradient(90deg,#0b0d16f0 0,#0b0d16b8 46%,#0b0d1620 100%)}
 .pantalla h1{font-size:clamp(44px,7.4vw,96px)}.pantalla h2{font-size:clamp(34px,5vw,60px)}.pantalla p{max-width:46ch;color:#ded4c4}
 a.otro{color:var(--hueso)}button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3px solid var(--azul);outline-offset:3px}

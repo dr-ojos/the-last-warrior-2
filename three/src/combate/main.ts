@@ -95,7 +95,7 @@ function cuenta(s: Suceso) {
       if (con) efectos.impactoSeco(s.x, (de!.nombreAtaque === 'barrido' ? .3 : con.startsWith('pie') && de!.nombreAtaque !== 'pie1' ? 1.35 : 1.25) * FICHAS[a.tipo].escala, s.z, dir, fuerte, COLORES[de!.tipo]); else efectos.impacto(s.x, y, s.z, dir, fuerte, false);
       if (s.fuerte || s.critico || de?.nombreAtaque?.startsWith('fuerte'))
         mundo.ambiente.impacto(s.x,s.z,true,de === p.yo);
-      ui.cifra(a.x, y + .55, a.z, String(s.dano), mio ? 'mia' : s.critico ? 'critica' : ''); mundo.sacude(mio ? .55 : s.fuerte || s.critico ? .5 : .22, dir); sonido.suena(fuerte ? 'golpeFuerte' : 'golpe', .75, lado(a), con ? .84 : 1); if (mio) { $('herida').classList.remove('ve'); void $('herida').offsetWidth; $('herida').classList.add('ve'); } break;
+      ui.cifra(a.x, y + .55, a.z, String(s.dano), mio ? 'mia' : s.critico ? 'critica' : ''); mundo.sacude(mio ? .55 : s.fuerte || s.critico ? .5 : .22, dir); sonido.suena(fuerte ? 'golpeFuerte' : 'golpe', .75, lado(a), con ? .84 : 1); if (mio) ui.herida(); break;
     }
     case 'bloqueo': { const a = p.buscar(s.a)!; f!.cuerpo.sacude(Math.atan2(de!.x - a.x, de!.z - a.z), .55); figura(a).cuerpo.sacude(Math.atan2(a.x - de!.x, a.z - de!.z), .35); } efectos.impacto(s.x, 1.35, s.z, Math.random() * 6.28, false, true); mundo.sacude(.2); sonido.suena('choque', .6, lado(de!)); break;
     case 'parada': mundo.ambiente.impacto(s.x,s.z,false,true); { const a = p.buscar(s.a)!; figura(a).cuerpo.sacude(Math.atan2(a.x - de!.x, a.z - de!.z), 1.2); f!.cuerpo.sacude(Math.atan2(de!.x - a.x, de!.z - a.z), .3); } efectos.impacto(s.x, 1.4, s.z, Math.random() * 6.28, true, true); mundo.sacude(.5); sonido.suena('parada', .85); ui.cifra(de!.x, 2.1, de!.z, 'Parada', 'parada'); break;
@@ -116,7 +116,7 @@ function cuenta(s: Suceso) {
     case 'esquiva': if (de === p.yo) ui.cifra(de.x, 1.7, de.z, 'Esquivado', 'parada'); break;
     case 'rueda': if(deCamino() || !mundo.ambiente.contacto(de!.x,de!.z,1.1)) efectos.polvo(de!.x, de!.z, 6); sonido.suena('corte', .22); break;
     case 'muerte': efectos.impacto(de!.x, 1.1, de!.z, de!.giro + Math.PI, true, false); sonido.suena('caida', .35, lado(de!)); efectos.polvo(de!.x, de!.z, 8); break;
-    case 'cansado': $('estado').classList.remove('falta'); void $('estado').offsetWidth; $('estado').classList.add('falta'); break;
+    case 'cansado': ui.cansancio(); break;
     case 'oleada': { const n = p.vivos(), jefe = n.find(r => r.tipo === 'campeon'); ui.anuncia(jefe ? FICHAS.campeon.nombre : `Oleada ${s.numero}`, jefe ? 'El último de la arena' : n.length === 1 ? 'Un rival' : `${n.length} rivales`); break; }
     case 'victoria': fin = 1.2; break;
     case 'derrota': fin = 2.2; break;
