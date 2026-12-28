@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { COLORES, Efectos } from './efectos';
 import { Escenario } from './escena';
+import { CAPA_AIRE } from './impetu';
 import { Taller, type Figura } from './figura';
 import { Interfaz } from './interfaz';
 import { Mando } from './mando';
@@ -21,6 +22,8 @@ let camino: ((p:Travesia)=>void) | undefined;
 let etapa: Etapa | undefined;
 let p = partida(), figuras = new Map<number, Figura>(), jugando = false, pausado = false, resto = 0, fin = 0, efectos: Efectos, taller: Taller, reserva: Figura[] = [];
 const luzSuelo = new THREE.Color();
+/** cuánto se inclina hacia arriba el estallido de cada golpe del cuerpo */
+const SUBE: Record<string, number> = { puno3: .9, dragon: 2.2, pie1: .25, barrido: .35 };
 
 const lado = (l: { x: number; z: number }) => { const c = mundo.giro, dx = l.x - p.yo.x, dz = l.z - p.yo.z; return (-Math.cos(c) * dx + Math.sin(c) * dz) / 5; };
 // Preparar un rival por fotograma durante el descanso. Solo entra en la
@@ -79,23 +82,24 @@ function sigueViaje(v: Travesia) {
     $('oleada').textContent = etapa==='duelo' ? objetivo : objetivo+'  ·  '+distancia+' m';
   }
 }
+function cotaSuelo(z: number) { return deCamino() ? tramo(z).y : 0; }
 function cuenta(s: Suceso) {
   const de = 'de' in s ? p.buscar(s.de) : undefined, f = de && figura(de);
   switch (s.tipo) {
     case 'corte': {
       if (!de?.ataque || !de.nombreAtaque) break; const i = de.ataque.golpes.findIndex(g => de.tClip <= g.hasta), caminos = taller.caminos.get(de.nombreAtaque)!;
       if (de.nombreAtaque !== 'punetazo') efectos.corte(de, caminos[i < 0 ? caminos.length - 1 : i], s.fuerte, COLORES[de.tipo]); if (s.fuerte && de !== p.yo) efectos.polvo(de.x, de.z);
-      const cuerpo = !!de.ataque.golpes[0].con; if (de.nombreAtaque === 'barrido' && !mundo.ambiente.contacto(de.x, de.z, 1.1)) efectos.polvo(de.x, de.z, 14);
+      const cuerpo = !!de.ataque.golpes[0].con; if (de.nombreAtaque === 'barrido' && !mundo.ambiente.contacto(de.x, de.z, 1.1)) efectos.polvo(de.x, de.z, 14, cotaSuelo(de.z));
       sonido.suena(s.fuerte ? 'corteFuerte' : 'corte', de === p.yo ? .55 : .4, lado(de), cuerpo ? .8 : 1); break;
     }
     case 'aviso': if (s.rojo) { sonido.suena('aviso', .7, lado(de!), .55); sonido.suena('parada', .35, lado(de!), .6); break; } f!.aviso = 1; sonido.suena('aviso', .28, lado(de!)); break;
     case 'golpe': {
       const a = p.buscar(s.a)!, y = 1.2 * FICHAS[a.tipo].escala, dir = Math.atan2(a.x - de!.x, a.z - de!.z), mio = a === p.yo; figura(a).destello = 1; figura(a).cuerpo.sacude(dir, s.fuerte || s.critico ? 1.15 : .75);
       const con = de?.ataque?.golpes[0].con, fuerte = s.fuerte || s.critico;
-      if (con) efectos.impactoSeco(s.x, (de!.nombreAtaque === 'barrido' ? .3 : con.startsWith('pie') && de!.nombreAtaque !== 'pie1' ? 1.35 : 1.25) * FICHAS[a.tipo].escala, s.z, dir, fuerte, COLORES[de!.tipo]); else efectos.impacto(s.x, y, s.z, dir, fuerte, false);
+      if (con) efectos.impactoSeco(s.x, cotaSuelo(s.z) + (de!.nombreAtaque === 'barrido' ? .3 : con.startsWith('pie') && de!.nombreAtaque !== 'pie1' ? 1.35 : 1.25) * FICHAS[a.tipo].escala, s.z, dir, fuerte, COLORES[de!.tipo], SUBE[de!.nombreAtaque!]); else efectos.impacto(s.x, y, s.z, dir, fuerte, false);
       if (s.fuerte || s.critico || de?.nombreAtaque?.startsWith('fuerte'))
         mundo.ambiente.impacto(s.x,s.z,true,de === p.yo);
-      ui.cifra(a.x, y + .55, a.z, String(s.dano), mio ? 'mia' : s.critico ? 'critica' : ''); mundo.sacude(mio ? .55 : s.fuerte || s.critico ? .5 : .22, dir); sonido.suena(fuerte ? 'golpeFuerte' : 'golpe', .75, lado(a), con ? .84 : 1); if (mio) ui.herida(); break;
+      ui.cifra(a.x, y + .55, a.z, String(s.dano), mio ? 'mia' : s.critico ? 'critica' : ''); mundo.sacude((mio ? .55 : s.fuerte || s.critico ? .5 : .22) * (con ? efectos.lejos : 1), dir); sonido.suena(fuerte ? 'golpeFuerte' : 'golpe', .75, lado(a), con ? .84 : 1); if (mio) ui.herida(); break;
     }
     case 'bloqueo': { const a = p.buscar(s.a)!; f!.cuerpo.sacude(Math.atan2(de!.x - a.x, de!.z - a.z), .55); figura(a).cuerpo.sacude(Math.atan2(a.x - de!.x, a.z - de!.z), .35); } efectos.impacto(s.x, 1.35, s.z, Math.random() * 6.28, false, true); mundo.sacude(.2); sonido.suena('choque', .6, lado(de!)); break;
     case 'parada': mundo.ambiente.impacto(s.x,s.z,false,true); { const a = p.buscar(s.a)!; figura(a).cuerpo.sacude(Math.atan2(a.x - de!.x, a.z - de!.z), 1.2); f!.cuerpo.sacude(Math.atan2(de!.x - a.x, de!.z - a.z), .3); } efectos.impacto(s.x, 1.4, s.z, Math.random() * 6.28, true, true); mundo.sacude(.5); sonido.suena('parada', .85); ui.cifra(de!.x, 2.1, de!.z, 'Parada', 'parada'); break;
@@ -141,6 +145,14 @@ function empieza() {
 function pausa(si: boolean) { if (!jugando || fin > 0 || p.fase === 'derrota' || p.fase === 'victoria' || pausado === si) return; pausado = si; if (si) { suelta(); ui.pantalla('pausa'); $('sigue').focus(); } else { ui.pantalla(); mando.activo = true; atrapa(); } }
 
 /** adelanta el juego `dt` segundos reales; `orden` sustituye al teclado en las pruebas */
+const marcoGolpe = new THREE.Matrix4();
+function marco(l: Luchador) {
+  const f = figuras.get(l.id);
+  if (!f) return;
+  f.raiz.updateWorldMatrix(true, false);
+  if (l.ataque?.golpes[0].con?.startsWith('pie')) return f.raiz.matrixWorld; // la pierna no se inclina con el pecho
+  return marcoGolpe.multiplyMatrices(f.raiz.matrixWorld, f.cuerpo.marco);
+}
 function avanza(dt: number, orden?: Orden) {
   const antes = p.tiempo;
   if (jugando && !pausado) {
@@ -163,11 +175,9 @@ function avanza(dt: number, orden?: Orden) {
   if (!pausado) for (const f of figuras.values()) f.destello = Math.max(0, f.destello - Math.max(0, dt - suave) * 9);      // el destello no espera a la pausa
   for (const [id, f] of figuras) if (!p.buscar(id)) { f.suelta(); figuras.delete(id); }
   if (!aventura && !jugando && !pausado && p.fase === 'descanso') mundo.giro += dt * .08;
-  efectos.paso(pausado ? 0 : dt, jugando ? p.tiempo - antes : pausado ? 0 : dt, l => { const f = figuras.get(l.id);
-    if (!f) return;
-    f.raiz.updateWorldMatrix(true, false);
-    if (l.ataque?.golpes[0].con?.startsWith('pie')) return f.raiz.matrixWorld;      // la pierna no se inclina con el pecho
-    return new THREE.Matrix4().multiplyMatrices(f.raiz.matrixWorld, f.cuerpo.marco); });
+  efectos.lejos = THREE.MathUtils.clamp((mundo.camara.position.distanceTo(figura(p.yo).raiz.position) / 6.5) ** .42, 1, 1.9); efectos.impetu.ojo.copy(mundo.camara.position); efectos.impetu.cota = cotaSuelo(p.yo.z);
+  if (p.yo.ataque?.golpes[0].con && jugando && !quieto) { const m = marco(p.yo), c = taller.caminos.get(p.yo.nombreAtaque!)?.[0]; if (m && c) efectos.arde(p.yo, c, m, p.tiempo - antes, COLORES.guerrero); }
+  efectos.paso(pausado ? 0 : dt, jugando ? p.tiempo - antes : pausado ? 0 : dt, marco);
   const r = p.fijado !== undefined ? p.buscar(p.fijado) : undefined; mundo.sube = p.yo.y;
   if (!pausado) {
     const alta = vista?.paso(dt,!deCamino());
@@ -183,7 +193,7 @@ function avanza(dt: number, orden?: Orden) {
 }
 
 try {
-  const [, t, mapa] = await Promise.all([mundo.abre(), Taller.abre(), new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}efectos/estela-acero.jpg`)]); taller = t; efectos = new Efectos(mapa); mundo.escena.add(efectos.grupo);
+  const [, t, mapa] = await Promise.all([mundo.abre(), Taller.abre(), new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}efectos/estela-acero.jpg`)]); taller = t; efectos = new Efectos(mapa); mundo.escena.add(efectos.grupo); mundo.camara.layers.enable(CAPA_AIRE);
   const menu = figura(p.yo);
   if (aventura) {
     camino = await (await import('./calzadas')).calzada(mundo);

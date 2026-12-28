@@ -74,7 +74,7 @@ export function contorno(grueso: number, engorda = { value: 1 }) {
 }
 
 /** Por dónde pasa la hoja, el puño o el pie en un golpe, en metros y respecto a los pies del luchador. */
-export interface Camino { desde: number; hasta: number; mano: THREE.Vector3[]; punta: THREE.Vector3[]; /** ancho de la estela, si no es la de la espada */ ancho?: number; /** segunda estela, enroscada con la primera */ otra?: Camino }
+export interface Camino { desde: number; hasta: number; mano: THREE.Vector3[]; punta: THREE.Vector3[]; /** ancho de la estela, si no es la de la espada */ ancho?: number; /** segunda estela, enroscada con la primera */ otra?: Camino; /** la que lleva el ímpetu del golpe (impetu.ts): una por golpe del cuerpo */ principal?: boolean }
 /** de qué hueso a qué hueso va el arma del cuerpo, cuánto sobresale y qué ancho de estela deja */
 const PEGA: Record<Arma, [string, string, number, number]> = { puno_l: ['lowerarm_l', 'middle_01_l', .05, .26], puno_r: ['lowerarm_r', 'middle_01_r', .05, .26], pie_l: ['calf_l', 'ball_l', .07, .44], pie_r: ['calf_r', 'ball_r', .07, .44] };
 
@@ -115,7 +115,7 @@ export class Taller {
     for (const [nombre, a] of Object.entries(ATAQUES)) {
       m.stopAllAction(); m.clipAction(this.clips.get(a.clip)!).reset().play();
       this.caminos.set(nombre, a.golpes.map(g => {
-        if (g.con) return this.traza(f, m, g.desde, g.hasta, g.con, a.avance?.[2], g.recto);
+        if (g.con) return { ...this.traza(f, m, g.desde, g.hasta, g.con, a.avance?.[2], g.recto), principal: true };
         const c: Camino = { desde: g.desde - .09, hasta: g.hasta + .04, mano: [], punta: [] };
         for (let i = 0; i < 56; i++) { m.setTime(c.desde + (c.hasta - c.desde) * i / 55); f.updateMatrixWorld(true); w.multiplyMatrices(mano.matrixWorld, this.agarre); c.mano.push(new THREE.Vector3(0, .15, 0).applyMatrix4(w)); c.punta.push(new THREE.Vector3(0, .85, .01).applyMatrix4(w)); }
         return c;
@@ -128,7 +128,12 @@ export class Taller {
     for (let i = 0; i < N; i++) { m.setTime(c.desde + (c.hasta - c.desde) * i / (N - 1)); f.updateMatrixWorld(true); const x = f.getObjectByName(de)!.getWorldPosition(new V()), y = f.getObjectByName(a)!.getWorldPosition(new V()), eje = y.clone().sub(x).normalize(); c.punta.push(y.addScaledVector(eje, sale)); ejes.push(eje); }
     // solo cuenta el tramo en que avanza: la recogida volvería sobre sus pasos
     let largo = 0, recto = 0, fin = N - 1; const va = new V(); for (let i = 1; i < N; i++) { va.subVectors(c.punta[i], c.punta[i - 1]); const d = va.length(); largo += d; recto += va.dot(ejes[i]); }
-    if (!derecho && recto / largo < .3) { c.mano = c.punta.map((p, i) => p.clone().sub(ejes[i])); return c; }
+    if (!derecho && recto / largo < .3) {
+      // si da casi la vuelta entera, solo deja estela el final: así no dibuja un anillo
+      let i0 = N - 1; for (let giro = 0; i0 > 0 && giro < 3.4; i0--) giro += ejes[i0].angleTo(ejes[i0 - 1]);
+      if (i0 > 0) { const toma = (l: THREE.Vector3[]) => Array.from({ length: N }, (_, i) => { const x = i0 + (N - 1 - i0) * i / (N - 1), k = Math.min(N - 2, Math.floor(x)); return l[k].clone().lerp(l[k + 1], x - k); }), e = toma(ejes); c.punta = toma(c.punta); ejes.splice(0, N, ...e); c.desde += (c.hasta - c.desde) * i0 / (N - 1); }
+      c.mano = c.punta.map((p, i) => p.clone().sub(ejes[i])); return c;
+    }
     let lejos = 0; c.punta.forEach((p, i) => { const d = p.distanceTo(c.punta[0]); if (d > lejos + .004) { lejos = d; fin = i; } }); c.hasta = c.desde + (c.hasta - c.desde) * fin / (N - 1);
     const centro = Array.from({ length: N }, (_, i) => { const x = fin * i / (N - 1), k = Math.min(N - 2, Math.floor(x)); return c.punta[k].clone().lerp(c.punta[k + 1], x - k); }), rumbo = centro[N - 1].clone().sub(centro[0]).normalize(); if (derecho) { const vuela = avance > 2; rumbo.copy(vuela ? new V(0, 0, 1) : ejes[fin]); lejos = vuela ? 1.7 : .8; centro.forEach((p, i) => { p.copy(centro[N - 1]).addScaledVector(rumbo, -lejos * (1 - i / (N - 1))); }); }      // una patada recta la deja a lo largo de la pierna; volando, la deja el cuerpo entero
     const u = new V(1, 0, 0).addScaledVector(rumbo, -rumbo.x).normalize(), w = new V().crossVectors(rumbo, u), vueltas = Math.min(1.5, .45 + lejos * .5), otra: Camino = { ...c, mano: [], punta: [] };

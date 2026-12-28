@@ -2,6 +2,7 @@
 // public/efectos/estela-acero.jpg, 16 fotogramas de un flujo de aire simulado en Blender (blender/taller/estelas.py).
 import * as THREE from 'three';
 import type { Camino } from './figura';
+import { Impetu } from './impetu';
 import { cuando } from './reglas';
 import { actualizaInstancias } from './instancias';
 import type { Ataque, Luchador } from './reglas';
@@ -20,6 +21,7 @@ export const COLORES: Record<string, Color3> = {
 };
 
 export class Efectos {
+  /** lo que lanzan puños y patadas más allá del cuerpo */ readonly impetu: Impetu; /** cuánto crecen sus efectos con la cámara lejos; 1 con la cámara a la espalda */ lejos = 1;
   readonly grupo = new THREE.Group(); private estelas: Estela[] = []; /** las chispas llevan su propio reloj: siguen volando aunque el golpe detenga la imagen */ private tiempo = { value: 0 }; private motas: Motas; private brumas: Motas;
   constructor(mapa: THREE.Texture) {
     mapa.colorSpace = THREE.NoColorSpace; mapa.flipY = false; mapa.wrapS = THREE.RepeatWrapping; mapa.generateMipmaps = false; mapa.minFilter = THREE.LinearFilter;
@@ -39,6 +41,7 @@ export class Efectos {
             // los extremos se afinan comiéndose el cuerpo por dentro, no con un corte recto
             float punta = max(.02,smoothstep(-.02,.46,d.w)*smoothstep(1.02,.66,d.w)), hondo = (d.y-${FILO})/${(1 - FILO).toFixed(2)};
             float a = q.r*(1.-smoothstep(punta*.55,punta,hondo))*smoothstep(0.,.10,d.w)*smoothstep(1.,.94,d.w); a = smoothstep(.10+x*.45,.42+x*.35,a)*(1.-smoothstep(.62,1.,x));
+            a *= smoothstep(0.,.022,edad-max(0.,hondo)*.05);      // la cabeza acaba en punta: con la imagen detenida se veía un corte recto
             vec3 c = mix(tinta,cuerpo,smoothstep(.12,.55,q.b)); c = mix(c,luz,smoothstep(.62,.95,q.b)*(1.-x*.7)); c += vec3(1.5,1.45,1.35)*q.g*exp(-edad*13.);
             if(a < .01) discard; gl_FragColor = vec4(c,a*.94);
             #include <colorspace_fragment>
@@ -46,12 +49,13 @@ export class Efectos {
       });
       const malla = new THREE.Mesh(g, m); malla.frustumCulled = false; malla.visible = false; malla.matrixAutoUpdate = false; malla.renderOrder = 6; this.grupo.add(malla); this.estelas.push({ malla, t: 0, barre: false, viva: false });
     }
-    this.motas = new Motas(420, this.tiempo, false); this.brumas = new Motas(190, this.tiempo, true); this.grupo.add(this.brumas.malla, this.motas.malla);
+    this.motas = new Motas(420, this.tiempo, false); this.brumas = new Motas(190, this.tiempo, true); this.impetu = new Impetu(mapa, this.tiempo, (...a) => this.brumas.pon(...a)); this.grupo.add(this.brumas.malla, this.motas.malla, this.impetu.grupo);
   }
   corte(l: Luchador, camino: Camino, fuerte: boolean, color: Color3) {
     if (camino.otra) this.corte(l, camino.otra, fuerte, color);
     const e = this.estelas.find(x => !x.viva) ?? this.estelas.reduce((a, b) => a.t > b.t ? a : b), p = e.malla.geometry.attributes.position as THREE.BufferAttribute, d = e.malla.geometry.attributes.dato as THREE.BufferAttribute;
-    const fuera = new THREE.Vector3(), v = new THREE.Vector3(), remate = l.nombreAtaque?.startsWith('remate'), ancho = camino.ancho ? camino.ancho * (fuerte ? 1.3 : 1) : remate ? .4 : fuerte ? .84 : .62; const curva = l.ataque!.curva, t0 = cuando(curva, camino.desde); let largo = 0, total = 0; for (let i = 1; i < N; i++) total += camino.punta[i].distanceTo(camino.punta[i - 1]);
+    if (camino.ancho && camino.principal) this.impetu.corte(l, this.lejos);
+    const fuera = new THREE.Vector3(), v = new THREE.Vector3(), remate = l.nombreAtaque?.startsWith('remate'), ancho = camino.ancho ? camino.ancho * .55 * Math.sqrt(this.lejos) : remate ? .4 : fuerte ? .84 : .62; const curva = l.ataque!.curva, t0 = cuando(curva, camino.desde); let largo = 0, total = 0; for (let i = 1; i < N; i++) total += camino.punta[i].distanceTo(camino.punta[i - 1]);
     for (let i = 0; i < N; i++) {
       const a = camino.mano[i], b = camino.punta[i]; fuera.subVectors(b, a).normalize(); if (i) largo += b.distanceTo(camino.punta[i - 1]); const nace = cuando(curva, camino.desde + (camino.hasta - camino.desde) * i / (N - 1)) - t0, s = largo / total, sobra = ancho * FILO / (1 - FILO);
       v.copy(b).addScaledVector(fuera, sobra); p.setXYZ(i * 2, v.x, v.y, v.z); v.copy(b).addScaledVector(fuera, -ancho); p.setXYZ(i * 2 + 1, v.x, v.y, v.z);
@@ -60,19 +64,22 @@ export class Efectos {
     p.needsUpdate = d.needsUpdate = true; const u = e.malla.material.uniforms; u.vida.value = remate ? .3 : fuerte ? .62 : camino.ancho ? .34 : .44; u.tinta.value.set(color.tinta); u.cuerpo.value.set(color.cuerpo); u.luz.value.set(color.luz);
     Object.assign(e, { dueno: l, ataque: l.ataque, camino, t: 0, barre: true, viva: true }); e.malla.visible = true;
   }
-  limpia() { for (const e of this.estelas) e.viva = e.malla.visible = false; }
+  limpia() { for (const e of this.estelas) e.viva = e.malla.visible = false; this.impetu.limpia(); }
   impacto(x: number, y: number, z: number, dir: number, fuerte: boolean, acero: boolean) {
     const n = fuerte ? 34 : 18;
     for (let i = 0; i < n; i++) { const a = dir + (Math.random() - .5) * (acero ? 3 : 1.5), v = 2 + Math.random() * (fuerte ? 10 : 7); this.motas.pon(x, y, z, Math.sin(a) * v, (Math.random() - .25) * v * .7, Math.cos(a) * v, .16 + Math.random() * .3, .012 + Math.random() * .016, acero || i % 3 === 0 ? '#ffd38a' : '#7d0a16', acero || i % 3 === 0 ? 1 : 0); }
     if (!acero) for (let i = 0; i < (fuerte ? 6 : 3); i++) { const a = dir + (Math.random() - .5) * 1.2, v = 1.6 + Math.random() * 3; this.brumas.pon(x, y + (Math.random() - .5) * .25, z, Math.sin(a) * v, .3 + Math.random() * .6, Math.cos(a) * v, .22 + Math.random() * .28, .10 + Math.random() * (fuerte ? .22 : .12), '#5a0813', .8); }
   }
   /** Puño o pie: sin acero ni sangre. Astillas del color de quien pega, y el aire que empuja sale en hilos por detrás del rival. */
-  impactoSeco(x: number, y: number, z: number, dir: number, fuerte: boolean, color: Color3) {
+  impactoSeco(x: number, y: number, z: number, dir: number, fuerte: boolean, color: Color3, sube = 0) {
+    const g = this.lejos; this.impetu.estalla(x, y, z, dir, sube, fuerte, color, g);
     const n = fuerte ? 40 : 20, s = Math.sin(dir), c = Math.cos(dir);
-    for (let i = 0; i < n; i++) { const a = dir + (Math.random() - .5) * (i % 3 ? 1.1 : 3.4), v = 2.4 + Math.random() * (fuerte ? 11 : 7); this.motas.pon(x, y, z, Math.sin(a) * v, (Math.random() - .42) * v * .8, Math.cos(a) * v, .14 + Math.random() * .28, .012 + Math.random() * .017, i % 3 ? color.cuerpo : color.luz, 1); }
-    for (let i = 0; i < (fuerte ? 10 : 5); i++) { const a = Math.random() * 6.28, abre = .25 + Math.random() * .5, v = (fuerte ? 4.4 : 2.8) * (.5 + Math.random() * .7), l = Math.cos(a) * abre; this.brumas.pon(x, y, z, (s + c * l) * v, Math.sin(a) * abre * v, (c - s * l) * v, .20 + Math.random() * .26, .07 + Math.random() * (fuerte ? .17 : .09), i % 3 ? '#cfe9ea' : color.cuerpo, i % 3 ? .42 : .5); }
+    for (let i = 0; i < n; i++) { const a = dir + (Math.random() - .5) * (i % 3 ? 1.1 : 3.4), v = 2.4 + Math.random() * (fuerte ? 11 : 7); this.motas.pon(x, y, z, Math.sin(a) * v, (Math.random() - .42) * v * .8, Math.cos(a) * v, .14 + Math.random() * .28, (.012 + Math.random() * .017) * g, i % 3 ? color.cuerpo : color.luz, 1); }
+    for (let i = 0; i < (fuerte ? 10 : 5); i++) { const a = Math.random() * 6.28, abre = .25 + Math.random() * .5, v = (fuerte ? 4.4 : 2.8) * (.5 + Math.random() * .7), l = Math.cos(a) * abre; this.brumas.pon(x, y, z, (s + c * l) * v, Math.sin(a) * abre * v, (c - s * l) * v, .20 + Math.random() * .26, (.07 + Math.random() * (fuerte ? .17 : .09)) * g, i % 3 ? '#cfe9ea' : color.cuerpo, i % 3 ? .42 : .5); }
   }
-  polvo(x: number, z: number, cuanto = 5) { for (let i = 0; i < cuanto; i++) { const a = Math.random() * 6.28, v = .4 + Math.random() * 1.3; this.brumas.pon(x + Math.sin(a) * .15, .08, z + Math.cos(a) * .15, Math.sin(a) * v, .25 + Math.random() * .4, Math.cos(a) * v, .5 + Math.random() * .5, .16 + Math.random() * .22, '#b7a58c', .42); } }
+  /** el puño o el pie que está pegando deja un reguero de luz */
+  arde(l: Luchador, camino: Camino, m: THREE.Matrix4, dtJuego: number, color: Color3) { this.impetu.arde(l, camino, m, dtJuego, color, this.lejos); }
+  polvo(x: number, z: number, cuanto = 5, altura = 0) { for (let i = 0; i < cuanto; i++) { const a = Math.random() * 6.28, v = .4 + Math.random() * 1.3; this.brumas.pon(x + Math.sin(a) * .15, altura + .08, z + Math.cos(a) * .15, Math.sin(a) * v, .25 + Math.random() * .4, Math.cos(a) * v, .5 + Math.random() * .5, .16 + Math.random() * .22, '#b7a58c', .42); } }
   /** Tajo contra el suelo: si la piedra está seca, chispas y polvo; si hay agua, casi todo lo pone la salpicadura. Astillas de luz a ras de losa, hilos de tierra que saltan y una polvareda baja que se abre hacia delante. */
   suelo(x: number, z: number, dir: number, fuerza: number, color: Color3, mojado: boolean) {
     const n = Math.round(16 + 26 * fuerza), abanico = (k: number) => dir + (Math.random() + Math.random() - 1) * k;
@@ -86,6 +93,7 @@ export class Efectos {
     this.tiempo.value += Math.max(dtJuego, dt * .55);
     this.motas.actualiza();
     this.brumas.actualiza();
+    this.impetu.paso();
     for (const e of this.estelas) if (e.viva) {
       const l = e.dueno!, c = e.camino!; if (e.barre) { const f = quien(l); if (f) e.malla.matrix.copy(f); if (l.ataque && l.ataque === e.ataque && l.tClip < c.hasta) e.t = Math.max(e.t, l.t - cuando(e.ataque!.curva, c.desde)); else e.barre = false; }
       if (!e.barre) e.t += Math.max(dtJuego, dt * .55);      /* se deshace en hilos aunque el golpe detenga la imagen */ e.malla.material.uniforms.t.value = e.t; if (e.t > e.malla.material.uniforms.vida.value + cuando(e.ataque!.curva, c.hasta) - cuando(e.ataque!.curva, c.desde)) e.viva = e.malla.visible = false;
