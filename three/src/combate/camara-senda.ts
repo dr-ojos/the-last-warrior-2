@@ -4,13 +4,14 @@ export const RUMBO = Math.PI * 1.5;
 export class CamaraSenda {
   private objetivo: number;
   private radio: number;
-  constructor(inicial=24) { this.objetivo=this.radio=inicial; }
+  private readonly tope: number;
+  constructor(inicial=24, tope=34) { this.objetivo=this.radio=inicial; this.tope=tope; }
   private salida = 0;
   private destino = 0;
   private anterior = 1;
 
   acerca(delta: number) {
-    this.objetivo = Math.max(15, Math.min(34, this.objetivo * Math.exp(delta * .001)));
+    this.objetivo = Math.max(15, Math.min(this.tope, this.objetivo * Math.exp(delta * .001)));
   }
   paso(dt: number, arena: boolean, x=0, z=0) {
     this.radio += (this.objetivo - this.radio) * (1 - Math.exp(-9 * dt));

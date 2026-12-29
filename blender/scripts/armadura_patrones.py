@@ -5,8 +5,8 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from armadura_kit import *
 
 RAIZ = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-p = argparse.ArgumentParser(prog='armadura'); p.add_argument('nombre'); p.add_argument('--cuerpo', default='guerrero'); p.add_argument('--diseno', default='ronin', choices=('ronin', 'shinobi', 'kitsune')); p.add_argument('--color', default='1fe9d8')
-p.add_argument('--textura', type=int, default=4096); p.add_argument('--sin-hornear', action='store_true'); p.add_argument('--manto', action='store_true', help='láminas rotas que cuelgan por la espalda'); p.add_argument('--salida', default=os.path.join(RAIZ, 'salida'))
+p = argparse.ArgumentParser(prog='armadura'); p.add_argument('nombre'); p.add_argument('--cuerpo', default='guerrero'); p.add_argument('--diseno', default='ronin', choices=('ronin', 'shinobi', 'kitsune', 'kurogane', 'rai', 'xiake', 'errante', 'ren', 'kira')); p.add_argument('--color', default='1fe9d8')
+p.add_argument('--textura', type=int, default=4096); p.add_argument('--sin-hornear', action='store_true'); p.add_argument('--rico', action='store_true', help='con --sin-hornear: guarda la prueba con los materiales de verdad, para verla en Cycles'); p.add_argument('--manto', action='store_true', help='láminas rotas que cuelgan por la espalda'); p.add_argument('--salida', default=os.path.join(RAIZ, 'salida'))
 a = p.parse_args(sys.argv[sys.argv.index('--') + 1:]); reloj = time.time(); azar = np.random.default_rng(7)
 if a.nombre == a.cuerpo or a.nombre in ('guerrero', 'guerrera'): raise SystemExit('Ese nombre pisaría un cuerpo base. Elige otro.')
 origen = a.cuerpo if a.cuerpo.endswith('.blend') else os.path.join(RAIZ, 'salida', 'personajes', a.cuerpo + '.blend'); a.cuerpo = os.path.basename(origen)[:-6]

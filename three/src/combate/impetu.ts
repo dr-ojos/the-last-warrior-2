@@ -2,6 +2,7 @@
 // hacia delante, se abre, dobla la imagen que tiene detrás y deja jirones a su espalda. Sale aunque el golpe no dé en nadie, y los grandes
 // empujan además el polvo y el aire del suelo. Todo crece con la distancia de la cámara y sigue corriendo aunque el golpe detenga la imagen.
 // El frente tiene volumen y rumbo: no se abre en redondo ni lleva contorno dibujado. Se ve por lo que deforma, y su cola se deshace.
+import { DATOS, ESTILOS, PREFIJO } from './estilos';
 import * as THREE from 'three';
 import type { Color3 } from './efectos';
 import type { Camino } from './figura';
@@ -17,9 +18,29 @@ const PINTA = /* glsl */`
 
 /** Lo que empuja cada golpe: tamaño de su frente en metros y de dónde sale (altura y distancia al cuerpo). */
 const GOLPES: Record<string, { talla: number; y: number; z: number; sube?: number }> = {
+  ...Object.fromEntries(ESTILOS.flatMap(e => Object.entries(DATOS[e].aire).map(([n, [talla, y, z, sube]]) => [`${PREFIJO[e]}_${n}`, { talla, y, z, ...sube && { sube } }]))),
   puno1: { talla: 1.15, y: 1.38, z: .8 }, puno2: { talla: 1.35, y: 1.38, z: .85 }, puno3: { talla: 1.5, y: 1.35, z: .7, sube: .5 }, puno4: { talla: 1.95, y: 1.4, z: .8 },
   pie1: { talla: 1.9, y: 1.1, z: 1 }, pie2: { talla: 2.0, y: 1.4, z: .95 }, pie3: { talla: 2.5, y: 1.4, z: 1 }, tornado: { talla: 2.7, y: 1.4, z: 1 }, voladora: { talla: 2.9, y: 1.15, z: 1.1 },
-  dragon: { talla: 2.7, y: 1.5, z: .6, sube: .7 }, barrido: { talla: 2.4, y: .25, z: .9 }
+  dragon: { talla: 2.7, y: 1.5, z: .6, sube: .7 }, barrido: { talla: 2.4, y: .25, z: .9 },
+  // el escudo de Rai es ancho: empuja más aire que un puño. Los tajos que derriban también lo empujan
+  rai_embate: { talla: 1.9, y: 1.3, z: .95 }, rai_canto: { talla: 2.0, y: 1.3, z: .85 }, rai_alzada: { talla: 2.1, y: 1.4, z: .7, sube: .6 }, rai_yunque: { talla: 2.6, y: .45, z: .95 }, rai_patada: { talla: 2.0, y: 1.1, z: 1 }, rai_circular: { talla: 2.3, y: 1.25, z: .95 },
+  rai_torbellino: { talla: 2.3, y: 1.35, z: .9 }, rai_vuelo: { talla: 2.8, y: 1.5, z: .6, sube: .75 }, rai_carga: { talla: 3.1, y: 1.15, z: 1.15 }, rai_caida: { talla: 3.0, y: .45, z: 1 }, rai_sentencia: { talla: 2.4, y: 1.2, z: 1.1 },
+  rai_estocada: { talla: 1.7, y: 1.35, z: 1.6 }, rai_lanza: { talla: 2.3, y: 1.35, z: 1.6 }, rai_siega: { talla: 2.0, y: .35, z: 1.2 },
+  // Xiake: las palmas empujan más aire del que toca la mano
+  xia_palma: { talla: 1.6, y: 1.32, z: .9 }, xia_manga: { talla: 1.5, y: 1.4, z: .8 }, xia_marea: { talla: 3.0, y: 1.3, z: 1.0 }, xia_grulla: { talla: 1.9, y: 1.25, z: 1 }, xia_abanico: { talla: 2.3, y: 1.45, z: .95 }, xia_escalera: { talla: 2.7, y: 1.5, z: .95, sube: .45 }, xia_vuelo: { talla: 2.8, y: 1.15, z: 1.1 },
+  xia_garza: { talla: 1.7, y: 1.4, z: 1.6 }, xia_rafaga: { talla: 2.3, y: 1.35, z: 1.5 }, xia_junco: { talla: 1.9, y: .3, z: 1.2 }, xia_cascada: { talla: 2.3, y: 1.1, z: 1.2 }, xia_meteoro: { talla: 2.8, y: .4, z: .8 },
+  // Ronin: pocos golpes y pesados
+  err_pomo: { talla: 1.2, y: 1.35, z: .8 }, err_hombro: { talla: 1.7, y: 1.25, z: .8 }, err_rechazo: { talla: 2.4, y: 1.3, z: .95 }, err_empellon: { talla: 1.9, y: 1.1, z: 1 }, err_hacha: { talla: 2.4, y: 1.0, z: 1 }, err_barre: { talla: 2.4, y: .25, z: .9 }, err_embate: { talla: 2.9, y: 1.2, z: 1.1 },
+  err_horizonte: { talla: 2.0, y: 1.25, z: 1.3 }, err_golondrina: { talla: 2.3, y: 1.4, z: 1.2, sube: .4 }, err_iai: { talla: 2.4, y: 1.2, z: 1.4 }, err_raiz: { talla: 1.9, y: .35, z: 1.3 }, err_derrumbe: { talla: 2.8, y: .5, z: 1.2 }, err_caida: { talla: 3.0, y: .4, z: 1 },
+  // Ren: cortos y seguidos
+  ren_pomo: { talla: 1.1, y: 1.35, z: .75 }, ren_codo: { talla: 1.4, y: 1.35, z: .7 }, ren_quiebro: { talla: 2.1, y: 1.3, z: .85 }, ren_patada: { talla: 1.8, y: 1.1, z: 1 }, ren_talon: { talla: 2.3, y: 1.4, z: .95 }, ren_tornado: { talla: 2.7, y: 1.4, z: 1 }, ren_vuelo: { talla: 2.8, y: 1.15, z: 1.1 },
+  ren_tijera: { talla: 1.8, y: 1.3, z: 1.1 }, ren_ascenso: { talla: 2.3, y: 1.4, z: .8, sube: .7 }, ren_sombra: { talla: 2.3, y: 1.2, z: 1.3 }, ren_siega: { talla: 1.7, y: .35, z: 1.1 }, ren_guillotina: { talla: 2.5, y: .6, z: 1 }, ren_caida: { talla: 2.8, y: .4, z: .9 },
+  // Kira: giros amplios
+  kir_palma: { talla: 1.3, y: 1.3, z: .8 }, kir_codo: { talla: 1.4, y: 1.3, z: .7 }, kir_reves: { talla: 2.1, y: 1.35, z: .85 }, kir_patada: { talla: 1.8, y: 1.1, z: 1 }, kir_giro: { talla: 2.3, y: 1.35, z: .95 }, kir_luna: { talla: 2.6, y: 1.3, z: .8, sube: .7 }, kir_vuelo: { talla: 2.8, y: 1.15, z: 1.1 },
+  kir_aguijon: { talla: 1.8, y: 1.3, z: 1.6 }, kir_estela: { talla: 2.4, y: 1.2, z: 1.4 }, kir_cola: { talla: 1.9, y: .35, z: 1.2 }, kir_eclipse: { talla: 2.6, y: .6, z: 1.1 }, kir_caida: { talla: 2.9, y: .4, z: .9 },
+  // La Capitana: el guantelete, el hombro y la bota empujan de frente
+  cap_guantelete: { talla: 1.35, y: 1.3, z: .85 }, cap_guarda: { talla: 1.4, y: 1.35, z: .75 }, cap_hombro: { talla: 2.5, y: 1.15, z: .95 }, cap_bota: { talla: 2.0, y: 1.1, z: 1 }, cap_media: { talla: 2.2, y: 1.35, z: .95 }, cap_rodilla: { talla: 2.6, y: 1.2, z: .9, sube: .35 }, cap_carga: { talla: 3.0, y: 1.15, z: 1.1 },
+  cap_lanzada: { talla: 1.9, y: 1.3, z: 1.6 }, cap_avance: { talla: 2.5, y: 1.25, z: 1.6 }, cap_rasante: { talla: 1.9, y: .35, z: 1.2 }, cap_sentencia: { talla: 2.7, y: .55, z: 1.1 }, cap_caida: { talla: 2.9, y: .4, z: 1 }
 };
 /** Desde este tamaño el golpe empuja también el aire del suelo. */
 const GRANDE = 1.8;
@@ -28,10 +49,12 @@ type Bruma = (x: number, y: number, z: number, vx: number, vy: number, vz: numbe
 
 export class Impetu {
   readonly grupo = new THREE.Group(); /** dónde está la cámara */ readonly ojo = new V(); /** altura del suelo */ cota = 0;
-  private olas: Olas; /** las que corren por el suelo */ private rasas: Olas; private agujas: Agujas; private brota = 0; private talla = 1.3; private ultimas: number[] = []; private espera: { l: Luchador; a: Ataque; k: number }[] = []; private bruma: Bruma;
+  private olas: Olas; /** las que corren por el suelo */ private rasas: Olas; private agujas: Agujas; private brota = 0; private talla = 1.3; private ultimas: number[] = []; private espera: { l: Luchador; a: Ataque; k: number; /** instante del golpe */ desde: number }[] = []; private bruma: Bruma;
   constructor(mapa: THREE.Texture, tiempo: { value: number }, bruma: Bruma) { this.bruma = bruma; const vista: Vista = { fondo: { value: new THREE.FramebufferTexture(1, 1) }, pantalla: { value: new THREE.Vector2(1, 1) }, copiada: -1 }; this.rasas = new Olas(tiempo, vista, RASA, 8); this.olas = new Olas(tiempo, vista, PROA, 9); this.agujas = new Agujas(mapa, tiempo); this.grupo.add(this.agujas.malla, this.rasas.malla, this.olas.malla); }
   /** El golpe ha salido: su empujón espera al instante del contacto. `k`: cuánto crece por la distancia de la cámara */
-  corte(l: Luchador, k: number) { const g = GOLPES[l.nombreAtaque!]; if (g) { this.talla = g.talla; this.espera.push({ l, a: l.ataque!, k }); } }
+  corte(l: Luchador, k: number, c?: Camino) { const g = GOLPES[l.nombreAtaque!]; if (g) { this.talla = g.talla; this.espera.push({ l, a: l.ataque!, k, desde: c ? c.desde + .09 : l.ataque!.golpes[0].desde }); } }
+  /** Un frente suelto, para lo que no es un golpe de la tabla. */
+  lanza(p: THREE.Vector3, hacia: THREE.Vector3, talla: number, k: number, fuerza = 1.1) { this.dispara(p, hacia, talla, Math.sqrt(k), fuerza); }
   private empuja(l: Luchador, k: number) {
     const g = GOLPES[l.nombreAtaque!], r = Math.sqrt(k), c = Math.cos(g.sube ?? 0), hacia = new V(Math.sin(l.giro) * c, Math.sin(g.sube ?? 0), Math.cos(l.giro) * c), p = new V(l.x + Math.sin(l.giro) * g.z, this.cota + l.y + g.y, l.z + Math.cos(l.giro) * g.z);
     this.ultimas = this.dispara(p, hacia, g.talla, r, .9);
@@ -58,12 +81,10 @@ export class Impetu {
       this.agujas.pon(x + d.x * .25, y + d.y * .25, z + d.z * .25, d, larga, (.007 + .012 * Math.random() ** 2) * k, (fuerte ? .28 : .2) + Math.random() * .12, i % 3 === 0 ? color.cuerpo : color.luz, 0);
     }
   }
-  /** una sola raya de aire, para el especial (especial.ts) */
-  hilo(x: number, y: number, z: number, d: THREE.Vector3, largo: number, ancho: number, vida: number, color: string) { this.agujas.pon(x, y, z, d, largo, ancho, vida, color, 0); }
   limpia() { this.espera.length = 0; this.olas.limpia(); this.rasas.limpia(); this.agujas.limpia(); }
   paso() {
     for (let i = this.espera.length - 1; i >= 0; i--) {
-      const { l, a, k } = this.espera[i]; if (l.ataque === a && l.tClip < a.golpes[0].desde) continue;
+      const { l, a, k, desde } = this.espera[i]; if (l.ataque === a && l.tClip < desde) continue;
       this.espera.splice(i, 1); if (l.ataque === a) this.empuja(l, k);
     }
     this.olas.actualiza(); this.rasas.actualiza(); this.agujas.actualiza();

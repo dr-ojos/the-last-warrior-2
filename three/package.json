@@ -9,6 +9,9 @@
     "typecheck": "tsc --noEmit",
     "optimizar": "node herramientas/optimizar.mjs",
     "armadura": "node herramientas/armadura.mjs",
+    "personaje": "node herramientas/personaje.mjs",
+    "retratos": "node herramientas/retratos.mjs",
+    "movimientos": "node herramientas/movimientos.mjs",
     "test": "node --test pruebas/*.test.ts"
   },
   "devDependencies": {

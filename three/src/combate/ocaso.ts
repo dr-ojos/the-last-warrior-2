@@ -2,10 +2,11 @@
 import * as THREE from 'three';
 import { Reflector } from 'three/addons/objects/Reflector.js';
 
+import { vegetacion } from './flora';
 import { agrupaSectores, sombraDePiedra } from './sectores';
 import { posicionSolar, type Ambiente } from './ambiente';
 import { preparaOndas } from './ondas';
-import { ambienteExterior, tejido, plantas, llama, lejania } from './santuario';
+import { ambienteExterior, tejido, llama, lejania } from './santuario';
 
 type Datos = Ambiente['u'];
 export async function cielo(u:Datos) {
@@ -350,6 +351,7 @@ function pavimento(g: THREE.BufferGeometry, caliza: THREE.Texture,u:Datos) {
 export function viste(plaza: THREE.Group, caliza: THREE.Texture, u: Datos, objetivo: THREE.Vector3) {
   const torres: { o: THREE.Mesh; m: THREE.Material; caja: THREE.Box3 }[] = [];
   const muros = superficie(caliza,u);
+  const planta = vegetacion(u);
   const mallas: THREE.Mesh[] = [];
   plaza.traverse(o => { if (o instanceof THREE.Mesh) mallas.push(o); });
   const identidad = new THREE.Matrix4();
@@ -360,11 +362,11 @@ export function viste(plaza: THREE.Group, caliza: THREE.Texture, u: Datos, objet
       o.removeFromParent();
       continue;
     }
+    if (planta(o)) continue;
     const cerca = /^(columna|brasero|tambor)/.test(o.name);
     const exterior = /^(acropolis|acueductos)/.test(o.name);
     if (exterior) o.material = lejania(u);
     else if (o.name.startsWith('pendon')) tejido(o,u);
-    else if (/^(hiedra|hierbas|follaje)/.test(o.name)) plantas(o,u);
     else o.material = cerca ? superficie(caliza,u) : muros;
     o.receiveShadow = !exterior;
     o.castShadow = !exterior;
@@ -385,7 +387,7 @@ export function viste(plaza: THREE.Group, caliza: THREE.Texture, u: Datos, objet
   // Crear la sombra con los índices originales, antes de duplicarlos por sectores.
   if (fijas.length) plaza.add(sombraDePiedra(fijas, posicionSolar(0).sub(objetivo).normalize(), posicionSolar(4).sub(objetivo).normalize()));
   for (const o of mallas) {
-    if (/^(hiedra|follaje|hierbas)/.test(o.name)) agrupaSectores(o, .3);
+    if (/^(hiedra|hierbas)/.test(o.name)) agrupaSectores(o, .3);
     else if (/^(cella|graderio|acropolis|escombros|portico|galeria|relieves)/.test(o.name)) agrupaSectores(o);
   }
   ambienteExterior(plaza,u);

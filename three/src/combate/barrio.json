@@ -1,0 +1,22 @@
+{
+  "via": [[148,8]],
+  "semiancho": 7,
+  "suburbio": {
+    "camino": [
+      [155,8,4.4],[166,5,4.4],[180,9.5,4.5],[540,9.5,4.5],
+      [629,9.5,4.5],[638,9.5,5.5],[678,9.5,5.5]
+    ],
+    "entrada":152,
+    "lateral": {"x":-18,"radio":3.6,"nombre":"Calle de los pinos"},
+    "cruces": [
+      {"z":548,"nombre":"Plaza del santuario","radio":3.5,"plaza":8},
+      {"z":584,"nombre":"Pasaje de los jardines","radio":3.5,"plaza":0},
+      {"z":620,"nombre":"Plaza del pabellón","radio":3.5,"plaza":8}
+    ],
+    "bordePlaza": -5,
+    "jardines": [{"x":1,"z":544.6,"radio":2.15},{"x":1,"z":623.4,"radio":2.15}],
+    "templo": {"z":670,"nombre":"Templo de la Luna"},
+    "herrero": {"z":655,"nombre":"Casa del herrero"},
+    "comerciante": {"z":641,"nombre":"Casa del comerciante"}
+  }
+}

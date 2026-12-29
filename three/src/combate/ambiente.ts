@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { Luchador } from './reglas';
+import { esHeroe, type Luchador } from './reglas';
 import { actualizaInstancias } from './instancias';
 
 // Mapa común a la simulación y al material. Cada texel representa 8,2 cm.
@@ -112,6 +112,7 @@ export class Ambiente {
       this.u.hayGrietas.value=false;
     }
     for (const o of this.u.ondas.value) o.w=0;
+    for (const p of this.pisadas) p.w=0;
     for (const h of this.u.heridas.value) h.w=0;
     for (const p of this.particulas) p.edad=10;
     this.restos.count=0;
@@ -170,12 +171,27 @@ export class Ambiente {
       p.agua=agua;p.radio=(.32+.73*Math.random())*(agua ? .023 : .108);
     }
   }
-  contacto(x:number,z:number,fuerza:number) {
-    // El mapa de charcos solo cubre la plaza. En la calzada no hay agua.
-    if(Math.abs(x)>=21 || Math.abs(z)>=21) return false;
+  // La ciudad repite el mapa de charcos a lo largo de la calle.
+  calle=false;
+  private onda(x:number,z:number,fuerza:number) {
     const tex=this.u.humedad.value;
-    if(tex.image.data![Math.floor((x+21)*LADO/42)+LADO*Math.floor((z+21)*LADO/42)]<117) return false;
+    const local=this.calle ? z-42*Math.floor((z+21)/42) : z;
+    const u=this.calle ? x-42*Math.floor((x+21)/42) : x;
+    if(Math.abs(u)>=21 || Math.abs(local)>=21) return false;
+    if(tex.image.data![Math.floor((u+21)*LADO/42)+LADO*Math.floor((local+21)*LADO/42)]<117) return false;
     this.u.ondas.value[this.turno++%8].set(x,z,this.u.tiempo.value,fuerza);
+    return true;
+  }
+  // Un abanico de agua por pie. La velocidad regula el alcance al correr.
+  readonly pisadas=[new THREE.Vector4(0,0,0,0),new THREE.Vector4(0,0,0,0)];
+  pisa(pie:number,x:number,z:number,velocidad:number) {
+    const fuerza=.62+.38*THREE.MathUtils.smoothstep(velocidad,1,7.6);
+    if(!this.onda(x,z,fuerza))return 0;
+    this.pisadas[pie].set(x,z,this.u.tiempo.value,fuerza);
+    return fuerza;
+  }
+  contacto(x:number,z:number,fuerza:number) {
+    if(!this.onda(x,z,fuerza)) return false;
     this.salta(x,z,true,Math.floor(fuerza*16));
     return true;
   }
@@ -185,7 +201,9 @@ export class Ambiente {
     const rueda=l.estado==='esquiva';
     if(Math.hypot(p.x-l.x,p.z-l.z)>(rueda ? .36 : .77)){
       p.x=l.x;p.z=l.z;p.pie*=-1;
-      this.contacto(l.x+.13*p.pie*Math.cos(l.giro),l.z-.13*p.pie*Math.sin(l.giro),rueda?1:.48);
+      // En la ciudad el personaje avisa al apoyar cada pie en la animación.
+      if(!this.calle || !esHeroe(l.tipo) || rueda)
+        this.contacto(l.x+.13*p.pie*Math.cos(l.giro),l.z-.13*p.pie*Math.sin(l.giro),rueda?1:.48);
     }
     if((l.estado==='caido'||l.estado==='muerto') && l.t>.34 && !p.golpe) {
       p.golpe=true;
@@ -204,6 +222,7 @@ export class Ambiente {
     this.u.brillos.value[this.herida++%4].copy(color).multiplyScalar(2.4);
     this.salta(x,z,false,Math.round(14+20*fuerza),dir,fuerza);
     const mojado=this.contacto(x,z,1.5);
+    if (this.calle && Math.hypot(x,z)>20) return mojado;
     const c=this.u.marcas.value.image.getContext('2d')!;
     const m=LADO_MARCAS/42, cx=LADO_MARCAS/2+x*m, cy=LADO_MARCAS/2+z*m, radio=m*(.7+1.25*fuerza);
     c.save(); c.translate(cx,cy); c.strokeStyle='#fff'; c.lineCap='round';

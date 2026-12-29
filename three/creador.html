@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>The Last Warrior 2 · Crear personaje</title>
+<style>
+:root{--tinta:#0b0d16;--fondo:#12141d;--campo:#1d212e;--linea:#343a4c;--hueso:#f3ead9;--gris:#b3aca3;--sangre:#d8263a;--azul:#8fb2ff}
+*{box-sizing:border-box}[hidden]{display:none!important}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--tinta);color:var(--hueso);font:15px/1.4 "Avenir Next","Hiragino Sans",system-ui,sans-serif}
+body{display:grid;grid-template-columns:348px 1fr}
+h1,h2,p{margin:0}button,select,input{font:inherit;color:inherit}button,select{cursor:pointer}:focus-visible{outline:2px solid var(--azul);outline-offset:2px}
+#panel{display:grid;grid-template-rows:auto auto 1fr auto;min-height:0;background:var(--fondo)}
+header{padding:18px 20px 14px}h1{font-size:25px;font-weight:800;font-style:italic;letter-spacing:-.02em;line-height:1.1;margin-bottom:12px}
+input[type=text],select{width:100%;height:36px;padding:0 10px;background:var(--campo);border:1px solid var(--linea);border-radius:4px}
+[role=tablist]{display:grid;grid-template-columns:repeat(4,auto);padding:0 12px;border-bottom:1px solid var(--linea)}
+[role=tab]{padding:9px 6px;background:0;border:0;border-bottom:3px solid #0000;color:var(--gris);font-weight:600}[role=tab][aria-selected=true]{color:var(--hueso);border-color:var(--sangre)}[role=tab]:hover{color:var(--hueso)}
+.hoja{overflow:auto;padding:16px 20px 24px;display:grid;gap:13px;align-content:start;scrollbar-color:var(--linea) #0000}
+h2{font-size:15px;font-weight:700;margin-top:8px}.nota{color:var(--gris);font-size:13px}
+.dos{display:grid;grid-template-columns:1fr 1fr;gap:6px}.tres{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+.opcion{height:36px;background:var(--campo);border:1px solid var(--linea);border-radius:4px;font-weight:600}.opcion:hover{border-color:var(--gris)}.opcion[aria-pressed=true]{background:var(--hueso);border-color:var(--hueso);color:var(--tinta)}
+.mando{display:grid;grid-template-columns:1fr auto;gap:2px 10px}.mando output{color:var(--gris);font-variant-numeric:tabular-nums}.mando input{grid-column:1/-1;width:100%;height:20px;margin:0;accent-color:var(--sangre)}
+.par{display:grid;grid-template-columns:118px 1fr;align-items:center;gap:10px}
+.tinte{display:grid;grid-template-columns:1fr auto 44px;align-items:center;gap:10px;min-height:34px}input[type=color]{width:44px;height:30px;padding:2px;background:var(--campo);border:1px solid var(--linea);border-radius:4px;cursor:pointer;grid-column:3}.texto{background:0;border:0;padding:4px 0;color:var(--gris);text-decoration:underline;text-underline-offset:3px}.texto:hover{color:var(--hueso)}
+footer{padding:14px 20px 18px;border-top:1px solid var(--linea);display:grid;gap:10px}
+.boton{height:42px;border:0;background:var(--sangre);color:#fff;font-weight:700;border-radius:4px}.boton:hover{background:#ee3b4f}.boton:disabled{opacity:.55;cursor:default}
+#aviso{font-size:13px;color:var(--gris);overflow-wrap:anywhere}#aviso.mal{color:#ff9a8f}#aviso code{display:block;margin-top:5px;padding:7px 9px;background:var(--tinta);border-radius:4px;color:var(--hueso);font:12px/1.45 ui-monospace,Menlo,monospace;user-select:all}
+#vista{position:relative;min-width:0;min-height:0}canvas{display:block;outline:0}
+#pie{position:absolute;left:20px;right:20px;bottom:18px;display:flex;flex-wrap:wrap;gap:10px;align-items:end;justify-content:space-between;pointer-events:none}#pie>*{pointer-events:auto}
+.barra{display:flex;gap:6px;padding:6px;background:#12141de6;border-radius:6px}.barra select{width:auto;max-width:230px}.barra button{height:36px;padding:0 13px;background:0;border:0;border-radius:4px;font-weight:600}.barra button:hover{background:var(--campo)}.barra .boton{background:var(--sangre)}.barra .boton:hover{background:#ee3b4f}
+#medidas{position:absolute;right:20px;top:18px;margin:0;padding:10px 14px;background:#12141de6;border-radius:6px;display:grid;grid-template-columns:auto auto;gap:2px 16px;font-size:13px}#medidas dt{color:var(--gris)}#medidas dd{margin:0;text-align:right;font-variant-numeric:tabular-nums}#medidas .mal{color:#ffb36b}
+#ayuda{position:absolute;left:20px;top:18px;padding:10px 14px;background:#12141de6;border-radius:6px;font-size:14px}#ayuda b{font-weight:700}
+.cifra{position:absolute;left:0;top:0;pointer-events:none;font-weight:800;font-style:italic;font-size:22px;text-shadow:0 0 3px var(--tinta),0 1px 2px var(--tinta);will-change:transform}.cifra.fuerte{font-size:31px;color:#ffd27a}
+#carga{position:absolute;inset:0;display:grid;place-content:center;background:var(--tinta);color:var(--gris);text-align:center;padding:24px}
+body.prueba{grid-template-columns:0 1fr}body.prueba #panel,body.prueba #medidas{visibility:hidden}
+@media(max-width:760px){body{grid-template:45vh 1fr/1fr}#vista{order:-1}#panel{display:block;overflow-y:auto}#hoja{overflow:visible}#medidas{display:none}body.prueba{grid-template:1fr 0/1fr}body.prueba #panel{overflow:hidden}#pie{left:10px;right:10px;bottom:10px}}
+</style></head><body>
+<section id="panel" aria-label="Personaje"><header><h1>Crear personaje</h1><input id="nombre" type="text" maxlength="40" placeholder="Nombre" aria-label="Nombre del personaje" autocomplete="off" spellcheck="false"></header>
+<div role="tablist" id="pestanas"></div><div id="hoja" class="hoja" role="tabpanel"></div>
+<footer><button class="boton" id="guardar">Guardar personaje</button><div class="dos"><button class="opcion" id="abrir">Abrir</button><button class="opcion" id="nuevo">Empezar de cero</button></div><select id="guardadas" aria-label="Personajes guardados" hidden></select><div id="aviso" role="status"></div><input id="archivo" type="file" accept="application/json,.json" hidden></footer></section>
+<main id="vista"><dl id="medidas"></dl><div id="ayuda" hidden><b>WASD</b> mover · <b>Mayús</b> correr · <b>J K L</b> arma · <b>M , .</b> puños y pies · <b>F</b> salto · <b>V</b> esquivar · <b>E</b> guardia · <b>Esc</b> volver</div>
+<div id="pie"><div class="barra" id="vistas"><button data-v="frente">Frente</button><button data-v="perfil">Perfil</button><button data-v="espalda">Espalda</button><button data-v="rostro">Rostro</button></div><div class="barra"><select id="clip" aria-label="Animación"></select><button class="boton" id="probar">Probar en el coliseo</button></div></div>
+<div id="carga">Preparando el coliseo…</div></main><script type="module" src="/src/creador/main.ts"></script></body></html>

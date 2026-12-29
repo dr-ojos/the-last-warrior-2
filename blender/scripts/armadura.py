@@ -3,6 +3,9 @@
   sh taller.sh armadura ronin                               sobre el guerrero
   sh taller.sh armadura ronin_rojo --color ff2a3c           la misma con otra luz
   sh taller.sh armadura shinobi --diseno shinobi            el traje de los enemigos
+  sh taller.sh armadura xiake --diseno xiake                Xiake, el samurái de SoloWarriors
+  sh taller.sh armadura errante --diseno errante            Ronin; igual con ren
+  sh taller.sh armadura kira --diseno kira --cuerpo duelista   Kira, sobre su propio cuerpo
   sh taller.sh armadura ronin --sin-hornear                 deprisa, sin texturas, para probar formas
 
 Lee salida/personajes/<cuerpo>.blend y nunca lo cambia. Salen la armadura suelta por piezas (salida/armaduras),

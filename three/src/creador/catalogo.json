@@ -1,0 +1,104 @@
+{
+  "trajes": {
+    "ronin": "Ronin",
+    "shinobi": "Shinobi",
+    "kitsune": "Kitsune",
+    "kurogane": "Kurogane",
+    "rai": "Rai",
+    "xiake": "Xiake"
+  },
+  "sitios": {
+    "interior": {"titulo": "Traje interior", "piezas": "^traje$"},
+    "cabeza": {"titulo": "Casco", "piezas": "^(kasa|capucha|visera|kabuto|casco)$"},
+    "pelo": {"titulo": "Pelo", "piezas": "^(pelo|melena)$"},
+    "cara": {"titulo": "Máscara", "piezas": "^(mascara|ojos)$"},
+    "cuello": {"titulo": "Cuello", "piezas": "^(gorguera|cuello|panuelo|gola)$"},
+    "torso": {"titulo": "Torso", "piezas": "^(peto|kimono|haori|tirantes|cordones|banda)$"},
+    "hombros": {"titulo": "Hombros", "piezas": "^(hombrera_|sode_|hombros)"},
+    "brazos": {"titulo": "Brazos", "piezas": "^(brazo_|brazal_|avambrazo_|guardabrazo_|guantelete_|manga_|mano_)"},
+    "cintura": {"titulo": "Cintura y faldón", "piezas": "^(faja|obi|cinto$|bolsas|faldon|kusazuri|escarcela_|cadera)"},
+    "piernas": {"titulo": "Piernas", "piezas": "^(pantalon|hakama|pernera_|espinillera_|greba_|muslera_|quijote_|rodillera_)"},
+    "pies": {"titulo": "Pies", "piezas": "^(bota_|sandalia_|escarpe_)"},
+    "capa": {"titulo": "Capa", "piezas": "^capa$"},
+    "llevadas": {"titulo": "Armas al cinto y escudo", "piezas": "^(katanas?_cinto|katana_espalda|escudo)$"}
+  },
+  "armas": {
+    "ninguna": "Sin arma",
+    "katana": "Katana",
+    "katana_neon": "Katana de luz",
+    "xiake_katana": "Katana de Xiake",
+    "mandoble": "Mandoble",
+    "gemela": "Espadas gemelas",
+    "lanza": "Lanza",
+    "hacha": "Hacha"
+  },
+  "estilos": {
+    "espada": {"titulo": "Espada", "armas": ["katana", "katana_neon", "xiake_katana"]},
+    "mandoble": {"titulo": "Mandoble", "armas": ["mandoble"]},
+    "dobles": {"titulo": "Espadas dobles", "armas": ["gemela", "katana", "katana_neon", "xiake_katana"]},
+    "lanza": {"titulo": "Lanza", "armas": ["lanza"]},
+    "hacha": {"titulo": "Hacha", "armas": ["hacha"]},
+    "marcial": {"titulo": "Cuerpo a cuerpo", "armas": ["ninguna"]}
+  },
+  "grupos": {
+    "placa": "metal",
+    "mecanismo": "metal",
+    "porcelana": "metal",
+    "pintura": "metal",
+    "acero": "metal",
+    "tela": "tela",
+    "traje": "tela",
+    "cinta": "tela",
+    "cuerda": "tela",
+    "cuero": "tela",
+    "mimbre": "tela",
+    "carmin": "tela",
+    "neon": "luz",
+    "neon_hoja": "luz",
+    "pelo": "pelo",
+    "piel": "piel",
+    "rostro": "piel"
+  },
+  "colores": {
+    "piel": "Piel",
+    "malla": "Malla",
+    "metal": "Metal y placas",
+    "tela": "Telas y cuero",
+    "luz": "Luz",
+    "pelo": "Pelo"
+  },
+  "base": {
+    "piel": "#b08a72",
+    "malla": "#2b3038"
+  },
+  "sueltas": "^(faldon|kusazuri|kasa|capa|melena|pelo|katana|escudo|cordones|bolsas)",
+  "debajo": "^(traje|pantalon|manga_)",
+  "cierran": ["xiake", "kitsune"],
+  "cuerpo": {
+    "altura": {"titulo": "Altura", "de": 0.25, "a": 0.9, "normal": 0.6},
+    "musculo": {"titulo": "Músculo", "de": 0.1, "a": 1.0, "normal": 0.85},
+    "peso": {"titulo": "Peso", "de": 0.1, "a": 0.95, "normal": 0.5},
+    "edad": {"titulo": "Edad", "de": 0.5, "a": 1.0, "normal": 0.5}
+  },
+  "casco": {"titulo": "Tamaño del casco", "de": 0.7, "a": 1.2, "normal": 1},
+  "retoques": {
+    "hombros": "Hombros",
+    "espalda": "Espalda",
+    "pecho": "Pecho",
+    "cintura": "Cintura",
+    "cadera": "Cadera",
+    "brazos": "Brazos",
+    "piernas": "Piernas",
+    "cuello": "Cuello"
+  },
+  "rostro": {
+    "cabeza": "Tamaño de la cabeza",
+    "cara": "Redondez",
+    "mandibula": "Mandíbula",
+    "menton": "Mentón",
+    "pomulos": "Pómulos",
+    "nariz": "Ancho de nariz",
+    "perfil": "Perfil de nariz"
+  },
+  "reservados": ["guerrero", "guerrera", "maniqui", "maniqui_hombre", "maniqui_mujer"]
+}

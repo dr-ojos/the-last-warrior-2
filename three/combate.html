@@ -1,54 +1,44 @@
 <!doctype html>
-<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>The Last Warrior 2 · Combate</title>
-<style>
-:root{--tinta:#0b0d16;--hueso:#f3ead9;--gris:#b9b0a4;--sangre:#d8263a;--aire:#e6a93c;--azul:#6f9dff}
-*{box-sizing:border-box}[hidden]{display:none!important}
-html,body{margin:0;height:100%;overflow:hidden;background:var(--tinta);color:var(--hueso);font:16px/1.45 "Avenir Next","Hiragino Sans",system-ui,sans-serif}
-canvas{display:block;outline:0}h1,h2,p{margin:0}
-.titular{font-weight:800;font-style:italic;letter-spacing:-.02em;line-height:1;text-wrap:balance}
-#hud{position:fixed;inset:0;pointer-events:none;user-select:none}.en-pantalla #hud{opacity:0}
-#estado{position:absolute;left:28px;bottom:28px;width:min(340px,60vw);display:grid;gap:6px}
-#estado .datos{display:flex;justify-content:flex-end;font-weight:700;font-size:15px;font-variant-numeric:tabular-nums;text-shadow:0 1px 3px #000c}
-.riel{position:relative;height:16px;background:#0b0d16c8;transform:skewX(-24deg);overflow:hidden;border:2px solid #0b0d16}.riel.fino{height:9px;width:82%}
-.riel>div,.marco>div{position:absolute;inset:0;transform-origin:left}
-#vida,#jefe-vida,.lleno{background:var(--sangre)}#vida-resto,#jefe-resto,.resto{background:var(--hueso)}#aguante{background:var(--aire)}
-.grave #vida{animation:late .7s infinite alternate}@keyframes late{to{background:#ff7a6b}}.sin-aire #aguante{background:#8b7f6c}
-#oleada{position:absolute;right:28px;top:22px;font-weight:700;text-shadow:0 1px 3px #000c}
-#jefe{position:absolute;left:50%;top:26px;width:min(620px,56vw);translate:-50%;display:grid;gap:6px;text-align:center;font-weight:800;font-style:italic;font-size:19px;text-shadow:0 1px 4px #000c}
-.rival,.cifra{position:absolute;left:0;top:0;will-change:transform}
-.marco{position:absolute;left:-38px;width:76px;height:7px;background:#0b0d16c8;border:1.5px solid var(--tinta);overflow:hidden}.es-jefe .marco{display:none}
-.temple{display:none;position:absolute;left:-38px;top:9px;width:76px;height:4px;background:#0b0d16c8;overflow:hidden}.con-temple .temple{display:block}.es-jefe .temple{display:none}.temple>div,#jefe-temple{position:absolute;inset:0;transform-origin:left;background:var(--aire)}.rendido .lleno-temple{background:var(--hueso)}
-.orden{position:absolute;left:0;top:-34px;translate:-50%;white-space:nowrap;font-weight:800;font-style:italic;font-size:17px;color:#ffd27a;text-shadow:-1px -1px 0 var(--tinta),1px -1px 0 var(--tinta),-1px 1px 0 var(--tinta),2px 2px 0 var(--tinta)}
-.peligro .orden{color:#ff6257;font-size:21px}
-.aturdido .marco{border-color:var(--aire)}.mira{display:none;position:absolute;left:-7px;top:-15px;width:14px;height:10px;background:var(--hueso);clip-path:polygon(0 0,50% 45%,100% 0,50% 100%)}.fijado .mira{display:block}
-.cifra{font-weight:800;font-style:italic;font-size:21px;text-shadow:-1px -1px 0 var(--tinta),1px -1px 0 var(--tinta),-1px 1px 0 var(--tinta),2px 2px 0 var(--tinta)}.cifra.mia{color:#ff8b7d}.cifra.critica{color:#ffd27a;font-size:30px}.cifra.parada{color:#cfe0ff;font-size:19px}
-#aviso{position:absolute;left:50%;top:24%;translate:-50% 0;text-align:center;opacity:0;transition:opacity .35s;text-shadow:0 2px 14px #000a}#aviso.ve{opacity:1}.grande{font-weight:800;font-style:italic;font-size:clamp(38px,6vw,72px);line-height:1;letter-spacing:-.02em;white-space:nowrap}.chico{font-size:18px;margin-top:8px}
-#herida{position:absolute;inset:0;opacity:0;background:radial-gradient(ellipse at center,#0000 52%,#8d0a1ab0)}
-.pantalla{position:fixed;inset:0;display:grid;align-content:center;justify-items:start;gap:22px;padding:6vh 7vw;overflow:auto;background:linear-gradient(90deg,#0b0d16f0 0,#0b0d16b8 46%,#0b0d1620 100%)}
-.pantalla h1{font-size:clamp(44px,7.4vw,96px)}.pantalla h2{font-size:clamp(34px,5vw,60px)}.pantalla p{max-width:46ch;color:#ded4c4}
-a.otro{color:var(--hueso)}button{font:inherit;color:inherit;cursor:pointer}button:focus-visible{outline:3px solid var(--azul);outline-offset:3px}
-.boton{padding:13px 34px;border:0;background:var(--sangre);color:#fff;font-weight:800;font-size:19px;clip-path:polygon(12px 0,100% 0,calc(100% - 12px) 100%,0 100%)}.boton:hover{background:#ef3a4e}.boton:focus-visible{outline:0;box-shadow:inset 0 0 0 3px #fff}.otro{background:0;border:0;padding:10px 0;font-weight:700;text-decoration:underline;text-underline-offset:4px}.fila{display:flex;gap:26px;align-items:center;flex-wrap:wrap}
-dl{display:grid;grid-template-columns:auto 1fr;gap:5px 20px;margin:0;font-size:15px}dt{font-weight:700}dd{margin:0;color:#ded4c4}
-#carga{position:fixed;inset:0;display:grid;place-content:center;padding:10vw;text-align:center;background:var(--tinta)}
-@media(max-width:700px){#estado{left:16px;bottom:16px}#oleada{right:16px}.pantalla{padding:5vh 24px;gap:16px}}
-.aventura #inicio{background:linear-gradient(90deg,#090b16ee,#0b0d1690 34%,transparent 70%)}
-.aventura #inicio h1{font:500 clamp(48px,6vw,92px)/.99 Georgia,serif;letter-spacing:-.045em}
-.aventura #inicio p{max-width:35ch}
-.aventura #inicio dl{max-width:47ch}
-.aventura #inicio .boton{background:#c04232}
-.aventura #inicio .boton:hover{background:#e25234}
-.aventura #aviso{top:16%}
-.aventura #aviso .grande{font:500 clamp(30px,3.9vw,62px)/1 Georgia,serif;letter-spacing:-.035em}
-.aventura #aviso .chico{font-size:16px}
-</style></head><body>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="data:,"><title>The Last Warrior 2</title>
+<link rel="stylesheet" href="/src/combate/combate.css"><link rel="stylesheet" href="/src/inicio/inicio.css"></head>
+<body class="en-inicio">
+<!-- La página de inicio sale siempre primero. El juego no se carga hasta pulsar «Jugar» (src/inicio/main.ts). -->
+<main id="portada">
+  <canvas id="escaparate" aria-hidden="true"></canvas>
+  <div class="menu">
+    <h1 class="logo"><small>The Last</small>Warrior <b>2</b></h1>
+    <h2 id="t-quien">Elige tu <em>guerrero</em></h2>
+    <div id="elenco" role="radiogroup" aria-labelledby="t-quien"></div>
+    <div id="presenta" aria-live="polite"><p id="frase"></p><p class="datos"><span id="su-vida"></span><span id="su-paso"></span><span><kbd>O</kbd> <span id="su-especial"></span></span></p></div>
+    <label id="fila-estilo" class="campo" hidden>Pelea con <select id="estilo"></select></label>
+    <h3 id="t-donde">Dónde</h3>
+    <div id="lugares" role="radiogroup" aria-labelledby="t-donde"></div>
+    <p id="lugar-frase" aria-live="polite"></p>
+    <label id="fila-zona" class="campo" hidden>Empezar en <select id="zona"></select></label>
+    <label id="fila-viaje" class="campo" hidden><input type="checkbox" id="de-cero"> Empezar el viaje desde el principio</label>
+    <div class="pie"><button id="jugar" class="principal" type="button">Jugar</button><button id="ver-teclas" class="placa" type="button">Controles</button><button id="sonido-inicio" class="placa" type="button"></button></div>
+  </div>
+  <div class="figura"><button type="button" class="placa" id="anterior" aria-label="Guerrero anterior">‹</button><div><p id="su-nombre"></p><p id="su-arma"></p></div><button type="button" class="placa" id="siguiente" aria-label="Guerrero siguiente">›</button><p class="nota">Arrastra para girarlo. Púlsalo para ver sus golpes</p></div>
+  <dialog id="teclas" aria-labelledby="t-teclas"><h2 id="t-teclas">Controles</h2><dl></dl><form method="dialog"><button class="placa">Cerrar</button></form></dialog>
+</main>
+
 <div id="hud"><div id="herida"></div><div id="rivales"></div>
-<div id="jefe" hidden><span id="jefe-nombre"></span><div class="riel"><div id="jefe-resto"></div><div id="jefe-vida"></div></div><div class="riel fino" style="justify-self:center"><div id="jefe-temple" style="transform:scaleX(0)"></div></div></div>
-<div id="oleada"></div><div id="aviso" role="status"></div>
-<div id="estado"><div class="datos"><span id="vida-n"></span></div><div class="riel"><div id="vida-resto"></div><div id="vida"></div></div><div class="riel fino"><div id="aguante"></div></div></div></div>
-<section class="pantalla" id="inicio" hidden><h1 class="titular">The Last<br>Warrior 2</h1><p>Seis oleadas en la arena. Entre una y otra recuperas el aliento. Al final te espera Kitsune, el zorro de la máscara blanca.</p>
-<dl><dt>W A S D</dt><dd>Moverte. Con Mayús corres</dd><dt>Clic o K</dt><dd>Tajo rápido, hasta tres seguidos. Corriendo, embestida</dd><dt>Clic derecho o L</dt><dd>Golpe fuerte, hasta tres seguidos. Junto a un rival rendido, lo remata</dd><dt>M</dt><dd>Puños, hasta cuatro seguidos</dd><dt>, (coma)</dt><dd>Patadas, hasta tres seguidas. Corriendo, patada voladora</dd><dt>. (punto)</dt><dd>Técnica: patada tornado. Tras un puño, puño del dragón. Tras una patada, barrido, que entra bajo la guardia</dd><dt>F</dt><dd>Salto con caída. También con golpe fuerte mientras corres. Si lo repites, se apartan</dd><dt>Espacio o V</dt><dd>Esquivar rodando</dd><dt>E o J</dt><dd>Guardia. Púlsala justo antes de cada golpe para pararlo: el rival sigue su serie, pero acaba rindiéndose</dd><dt>Contorno rojo</dt><dd>Ese golpe no se puede parar. Esquívalo en el último momento y el rival queda abierto</dd><dt>Tab</dt><dd>Fijar a un rival</dd><dt>Ratón o flechas</dt><dd>Girar la cámara</dd><dt>P, N</dt><dd>Pausa, sonido</dd></dl>
-<div class="fila"><button class="boton" id="luchar">Coliseo de prueba</button><a id="alternar" class="otro" href="./combate.html?modo=senda">Calzada del Abismo</a><button class="otro" id="sonido"></button></div></section>
-<section class="pantalla" id="pausa" hidden><h2 class="titular">En pausa</h2><div class="fila"><button class="boton" id="sigue">Seguir</button><button class="otro" id="reinicia">Empezar de nuevo</button></div></section>
-<section class="pantalla" id="fin" hidden><h2 class="titular" id="fin-titulo"></h2><p id="fin-texto"></p><button class="boton" id="otra">Luchar otra vez</button></section>
-<div id="carga">Cargando la arena…</div>
-<script type="module" src="/src/combate/main.ts"></script></body></html>
+<div id="jefe" hidden><span id="jefe-nombre"></span><div class="riel"><div id="jefe-resto"></div><div id="jefe-vida"></div></div><div class="riel fino"><div id="jefe-temple" style="transform:scaleX(0)"></div></div></div>
+<div id="aviso" role="status"></div>
+<div id="estado">
+  <div class="escudo"><div class="retrato"></div></div><div class="bajas"><small>Bajas</small><b id="bajas">0</b></div>
+  <div class="quien"><span id="nombre"></span><span class="rango" id="rango"><small>Oleada</small><b id="rango-n"></b></span></div>
+  <div class="vida"><div class="riel"><div id="vida-resto"></div><div id="vida"></div></div><span id="vida-n"></span></div>
+  <div class="avance"><div class="riel"><div id="avance"></div></div><span id="avance-n"></span></div>
+</div>
+<div id="mapa"><canvas id="radar" width="520" height="380" aria-label="Plano de la arena: tú en turquesa y los rivales en rojo"></canvas><div id="lugar"></div></div>
+<div id="aire"><canvas></canvas><div class="ficha"><span id="aire-n"></span></div></div>
+<div id="especial"><canvas></canvas><b id="espiritu-n"></b><div class="ficha"><kbd>O</kbd><span>Especial</span></div></div>
+<div id="barra"></div>
+<div id="atajos"><span id="atajo-mapa" hidden><kbd>G</kbd> Mapa</span><span id="atajo-otear" hidden><kbd>R</kbd> Otear</span><span><kbd>N</kbd> Sonido</span><span><kbd>Esc</kbd> Pausa</span></div>
+<div id="tecnica" aria-hidden="true"></div></div>
+
+<section class="pantalla" id="pausa" hidden><h2 class="titular">En pausa</h2><div class="fila"><button class="principal" id="sigue">Seguir</button><button class="placa" id="reinicia">Empezar de nuevo</button><button class="placa a-inicio">Cambiar de personaje</button><button class="placa" id="sonido"></button></div><dl id="pausa-teclas"></dl></section>
+<section class="pantalla" id="fin" hidden><h2 class="titular" id="fin-titulo"></h2><p id="fin-texto"></p><div class="fila"><button class="principal" id="otra">Luchar otra vez</button><button class="placa a-inicio">Cambiar de personaje</button></div></section>
+<div id="carga" role="status" hidden><p id="carga-nombre"></p><p id="carga-texto">Cargando el escenario…</p></div>
+<script type="module" src="/src/inicio/main.ts"></script></body></html>

@@ -6,19 +6,20 @@
 // izquierda, así que adelanta el hombro derecho; una inclinación positiva es hacia delante; un ladeo positivo sube su izquierda.
 import * as THREE from 'three';
 
-type Tres = [number, number, number];
+export type Tres = [number, number, number];
 /** `c`: la muñeca, en los ejes del pecho. `m`: en los del personaje. Siempre desde el punto medio entre los hombros. */
-interface Mano { c?: Tres; m?: Tres; /** hacia dónde apunta el codo, en los mismos ejes */ codo?: Tres; /** 0, pulgar arriba; 90, palma abajo */ giro?: number }
+interface Mano { c?: Tres; m?: Tres; /** hacia dónde apunta el codo, en los mismos ejes */ codo?: Tres; /** 0, pulgar arriba; 90, palma abajo */ giro?: number; /** hacia dónde sale la hoja que lleva esa mano, en los ejes del personaje; sin ella, la muñeca sigue al antebrazo */ hoja?: Tres; /** grados que se dobla la muñeca hacia el dorso, para golpear con la palma */ palma?: number; /** solo la izquierda de un arma larga: 1, cogida al asta; 0, suelta */ ase?: number }
 /** `s`: pie en el suelo: sitio de la bola del pie (x, z), hacia dónde apunta y cuánto levanta el talón. `k` y `m`: en el aire, tobillo desde la cadera, en los ejes de la pelvis o del personaje. */
 interface Pata { s?: [number, number, number, number]; k?: Tres; m?: Tres; /** hacia dónde apunta la rodilla, en los ejes de la pelvis */ rod?: Tres; /** 0, pie en ángulo recto; positivo, empeine estirado */ flex?: number }
-interface Clave { t: number; /** x, y, z, giro, inclinación, ladeo */ cad?: [number, number, number, number, number, number]; /** giro, inclinación, ladeo */ pecho?: Tres; mi?: Mano; md?: Mano; pi?: Pata; pd?: Pata }
+export interface Clave { t: number; /** x, y, z, giro, inclinación, ladeo */ cad?: [number, number, number, number, number, number]; /** giro, inclinación, ladeo */ pecho?: Tres; mi?: Mano; md?: Mano; pi?: Pata; pd?: Pata;
+  /** solo con escudo (escudo.ts): hacia dónde mira y hacia dónde queda su cabecera, en los ejes del personaje */ cara?: Tres; alza?: Tres }
 
 // La guardia: los pies pisan donde los deja la postura de reposo con espada, para entrar y salir sin resbalar.
 const MI: Mano = { c: [.10, .05, .36], codo: [.45, -1, -.1], giro: 25 }, MD: Mano = { c: [-.13, .01, .25], codo: [-.5, -1, -.15], giro: 25 };
 const PI: Pata = { s: [.24, .31, 0, 0], flex: 20 }, PD: Pata = { s: [-.28, -.19, -45, 8], flex: 20 };
 const guardia = (t: number, vuelta = 0): Clave => ({ t, cad: [0, .85, -.02, -22 + vuelta, 6, 0], pecho: [-34 + vuelta, 11, 0], mi: MI, md: MD, pi: { s: [.24, .31, vuelta, 0], flex: 20 }, pd: { s: [-.28, -.19, -45 + vuelta, 8], flex: 20 } });
 
-const CLAVES: Record<string, Clave[]> = {
+export const CLAVES: Record<string, Clave[]> = {
   // ---------------------------------------------------------------- puños
   Marcial_Jab: [guardia(0),
     { t: .10, cad: [-.02, .84, -.06, -14, 6, 0], pecho: [-14, 9, 0], mi: { c: [.13, .02, .24], codo: [.5, -1, -.2], giro: 20 } },
@@ -104,8 +105,9 @@ const CLAVES: Record<string, Clave[]> = {
     { t: .51, cad: [.12, .46, .06, 292, 14, 2], pecho: [262, 36, 2], pi: { s: [.18, .22, 290, 40], flex: 20 }, pd: { k: [-.72, -.35, .08], rod: [-.1, 1, .4], flex: 10 } },
     { t: .65, cad: [.06, .60, .02, 336, 14, 0], pecho: [318, 28, 0], pi: { s: [.22, .28, 346, 20], flex: 20 }, pd: { k: [-.36, -.50, -.10], rod: [-.2, .6, .8], flex: 15 }, mi: { c: [.16, -.08, .32], codo: [.6, -1, -.1], giro: 30 }, md: { c: [-.20, -.04, .22], codo: [-.6, -1, -.2], giro: 25 } }, guardia(.90, 360)]
 };
-/** nombres de estas animaciones: con ellas la espada se empuña del revés, pegada al antebrazo */
 export const MARCIALES = new Set(Object.keys(CLAVES));
+/** con estas animaciones la espada se empuña del revés, pegada al antebrazo: las de arriba y las palmas y patadas de Xiake */
+export const DEL_REVES = new Set([...MARCIALES, 'Xia_Palma', 'Xia_Manga', 'Xia_Marea', 'Xia_Grulla', 'Xia_Abanico', 'Xia_Escalera']);
 
 // ------------------------------------------------------------------ de las posturas a los huesos
 const V = THREE.Vector3, Q = THREE.Quaternion, FPS = 60, RAD = Math.PI / 180, ARRIBA = new V(0, 1, 0), DEDOS = /^(index|middle|ring|pinky|thumb)/;
@@ -121,8 +123,29 @@ function curva(ts: number[], xs: number[], t: number) {
 /** base ortonormal con el primer eje en `d` y el tercero perpendicular a `d` y a `p` */
 const base = (d: THREE.Vector3, p: THREE.Vector3) => { const x = d.clone().normalize(), z = new V().crossVectors(x, p).normalize(); return new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, new V().crossVectors(z, x), z)); };
 
+/** Un arma larga, que se coge con las dos manos: hasta dónde puede resbalar la izquierda por el asta, en metros desde la derecha y hacia la punta. */
+export interface Asta { de: number; a: number }
+/** Lo que mide el arma desde el puño: hacia atrás (negativo) y hacia la punta. `dos`: hay otra igual en la izquierda. */
+export interface Arma { cola: number; punta: number; dos?: boolean }
+/** Cómo cae el mango en un puño, en los ejes de su mano: por dónde pasa y hacia dónde sale. */
+export interface Asidero { centro: THREE.Vector3; hoja: THREE.Vector3 }
+const o1 = new V(), o2 = new V(), o3 = new V(), o4 = new V(), g1 = new Q();
+/** Dónde va la muñeca izquierda para coger el asta que empuña la derecha: gira lo mínimo, y resbala hasta donde le llega el brazo. Escribe en `meta` y `giro`. */
+export function resbala(asta: Asta, d: Asidero, i: Asidero, derecha: THREE.Vector3, giroD: THREE.Quaternion, izquierda: THREE.Vector3, giroI: THREE.Quaternion, hombro: THREE.Vector3, largo: number, meta: THREE.Vector3, giro: THREE.Quaternion) {
+  const eje = o1.copy(d.hoja).applyQuaternion(giroD), nace = o2.copy(d.centro).applyQuaternion(giroD).add(derecha), quiere = o3.copy(i.centro).applyQuaternion(giroI).add(izquierda).sub(nace).dot(eje);
+  giro.copy(g1.setFromUnitVectors(o3.copy(i.hoja).applyQuaternion(giroI), eje)).multiply(giroI);
+  const muneca = nace.sub(o3.copy(i.centro).applyQuaternion(giro)), b = o4.subVectors(muneca, hombro).dot(eje), r = b * b - o4.lengthSq() + largo * largo, s = Math.sqrt(Math.max(0, r)), a = Math.max(asta.de, -b - s), z = Math.min(asta.a, -b + s);
+  const y = r > 0 && a <= z ? Math.max(a, Math.min(z, quiere)) : Math.max(asta.de, Math.min(asta.a, -b)); return meta.copy(muneca).addScaledVector(eje, y);
+}
+/** Los asideros de las dos manos con los dedos cerrados. `sitio` y `local` son los de `marciales`. */
+const asidero = (I: Record<string, number>, padre: number[], sitio: THREE.Vector3[], local: THREE.Quaternion[], l: 'l' | 'r'): Asidero => {
+  const p = (n: string) => { let h = I[`${n}_${l}`]; const x = sitio[h].clone(); for (h = padre[h]; h !== I['hand_' + l]; h = padre[h]) x.applyQuaternion(local[h]).add(sitio[h]); return x; };
+  const hoja = p('index_01').sub(p('pinky_01')).normalize(), nudillo = p('middle_01'), filo = nudillo.clone(); filo.addScaledVector(hoja, -filo.dot(hoja)).normalize(); const palma = p('middle_03').add(p('ring_03')).multiplyScalar(.5).sub(nudillo); palma.addScaledVector(hoja, -palma.dot(hoja)); palma.addScaledVector(filo, -palma.dot(filo)).normalize();
+  return { hoja, centro: p('index_01').add(p('pinky_01')).multiplyScalar(.5).addScaledVector(palma, .026).addScaledVector(filo, -.012) };
+};
+
 /** Construye las animaciones para el esqueleto de `cuerpo`. Los dedos cerrados se copian de `clips`. */
-export function marciales(cuerpo: THREE.Object3D, clips: THREE.AnimationClip[]): THREE.AnimationClip[] {
+export function marciales(cuerpo: THREE.Object3D, clips: THREE.AnimationClip[], claves: Record<string, Clave[]> = CLAVES, /** recoge el giro del escudo respecto al pecho */ escudos?: Map<string, Float32Array>, /** la muñeca de la espada va de una postura a otra por el camino corto, en vez de seguir a la hoja en cada instante: sin volteretas de la mano */ suelta = false, /** la izquierda coge la misma arma que la derecha */ asta?: Asta, /** se rellena con los asideros de las dos manos */ manos?: { d?: Asidero; i?: Asidero }, /** el arma que lleva: se aparta sola del tronco y de la cabeza, y los codos no dan la vuelta */ arma?: Arma): THREE.AnimationClip[] {
   let piel: THREE.SkinnedMesh | undefined; cuerpo.traverse(o => { if (o instanceof THREE.SkinnedMesh) piel ??= o; });
   const huesos: THREE.Bone[] = []; cuerpo.traverse(o => { if (o instanceof THREE.Bone) huesos.push(o); });
   const I: Record<string, number> = {}; huesos.forEach((h, i) => { I[h.name] = i; }); const padre = huesos.map(h => h.parent instanceof THREE.Bone ? huesos.indexOf(h.parent) : -1), s = new V();
@@ -132,16 +155,31 @@ export function marciales(cuerpo: THREE.Object3D, clips: THREE.AnimationClip[]):
   const local = huesos.map((_, i) => padre[i] < 0 ? rq[i].clone() : rq[padre[i]].clone().invert().multiply(rq[i])), sitio = huesos.map((_, i) => padre[i] < 0 ? rp[i].clone() : rp[i].clone().sub(rp[padre[i]]).applyQuaternion(rq[padre[i]].clone().invert()));
   // puños: el izquierdo de un puñetazo y el derecho empuñando la espada
   const mez = new THREE.AnimationMixer(cuerpo); for (const [clip, t, lado] of [['Punch_Jab', .2, '_l'], ['Sword_Idle', .2, '_r']] as const) { mez.stopAllAction(); mez.clipAction(clips.find(c => c.name === clip)!).reset().play(); mez.setTime(t); huesos.forEach((h, i) => { if (DEDOS.test(h.name) && h.name.endsWith(lado)) local[i].copy(h.quaternion); }); } mez.stopAllAction(); mez.uncacheRoot(cuerpo);
+  const enD = asidero(I, padre, sitio, local, 'r'), enI = asidero(I, padre, sitio, local, 'l'); if (manos) { manos.d = enD; manos.i = enI; }
 
+  // Las posturas están medidas en el cuerpo del guerrero. En otro más pequeño (Kira) se encogen en proporción a sus piernas y sus brazos.
+  const mide = (a: string, b: string) => rp[I[a]].distanceTo(rp[I[b]]), uno = (x: number) => Math.abs(x - 1) < .01 ? 1 : x, talla = uno(rp[I.pelvis].y / 1.0003), alcance = uno((mide('upperarm_l', 'lowerarm_l') + mide('lowerarm_l', 'hand_l')) / .551);
+  const HOMBROS = talla === 1 ? new V(0, 1.466, .017) : rp[I.upperarm_l].clone().add(rp[I.upperarm_r]).multiplyScalar(.5);
   const miembro = (a: string, b: string, c: string, polo?: THREE.Vector3) => { const [A, B, C] = [I[a], I[b], I[c]], eje = rp[C].clone().sub(rp[A]), p = polo ?? rp[B].clone().sub(rp[A]), n = new V().crossVectors(eje, p).normalize(), de = (x: number, y: number) => { const d = rp[y].clone().sub(rp[x]); return base(d, new V().crossVectors(n, d)).invert(); }; return { A, B, C, l1: rp[A].distanceTo(rp[B]), l2: rp[B].distanceTo(rp[C]), alto: de(A, B), bajo: de(B, C) }; };
   const brazos = ['l', 'r'].map(l => miembro('upperarm_' + l, 'lowerarm_' + l, 'hand_' + l)), piernas = ['l', 'r'].map(l => miembro('thigh_' + l, 'calf_' + l, 'foot_' + l, new V(0, 0, 1)));
 
-  return Object.entries(CLAVES).map(([nombre, pasos]) => {
+  // la hoja sale del puño a lo ancho de los nudillos, y ese eje va fijo a la mano
+  const hojaReposo = rp[I.index_01_r].clone().sub(rp[I.pinky_01_r]).normalize(), nudillos = [rp[I.index_01_l].clone().sub(rp[I.pinky_01_l]).normalize(), hojaReposo];
+  return Object.entries(claves).map(([nombre, pasos]) => {
     // cada postura hereda de la anterior lo que no dice
     const llenas: Required<Clave>[] = []; for (const c of pasos) llenas.push({ ...llenas.at(-1), ...c } as Required<Clave>);
     const ts = llenas.map(c => c.t), en = (t: number, f: (c: Required<Clave>) => number) => curva(ts, llenas.map(f), t), vec = (t: number, f: (c: Required<Clave>) => THREE.Vector3) => { const p = llenas.map(f); return new V(...(['x', 'y', 'z'] as const).map(e => curva(ts, p.map(q => q[e]), t)) as Tres); };
-    const dura = ts.at(-1)!, n = Math.round(dura * FPS) + 1, tiempos = Array.from({ length: n }, (_, f) => Math.min(dura, f / FPS)), giros = huesos.map(() => new Float32Array(n * 4)), pelvis = new Float32Array(n * 3);
-    tiempos.forEach((t, f) => {
+    const dura = ts.at(-1)!, n = Math.round(dura * FPS) + 1, tiempos = Array.from({ length: n }, (_, f) => Math.min(dura, f / FPS)), giros = huesos.map(() => new Float32Array(n * 4)), pelvis = new Float32Array(n * 3), escudo = escudos && llenas[0].cara ? new Float32Array(n * 4) : undefined;
+    const munecas: THREE.Quaternion[][] = [[], []]; let capta = -1;
+    // Con el brazo estirado hacia donde apunta el codo, no hay un lado mejor que otro y el codo saltaba de uno a otro en un fotograma.
+    // Una primera vuelta apunta por dónde va el codo en cada instante, sin dejarle correr más de lo que gira un brazo.
+    const codos: THREE.Vector3[][] = [[], [], []]; let ensaya = false, mide = false; const aparta: THREE.Vector3[][] = [[], []]; let falta: THREE.Vector3[][] = [[], []], antesI: THREE.Quaternion | undefined;
+    const guia = (j: number, t: number, u: THREE.Vector3, polo: THREE.Vector3) => {
+      if (!arma) return polo; const x = Math.min(n - 1, Math.round(t * FPS)), l = codos[j]; if (!ensaya) return l[x];
+      const q = polo.clone().addScaledVector(u, -polo.dot(u)), w = suave(q.length() / polo.length(), .12, .45); if (!x) return l[0] = q.normalize();
+      const p = l[x - 1].clone().addScaledVector(u, -l[x - 1].dot(u)).normalize(), an = Math.atan2(u.dot(new V().crossVectors(p, q)), p.dot(q)); return l[x] = p.applyAxisAngle(u, Math.max(-.26, Math.min(.26, an * w)));
+    };
+    const posa = (t: number, f: number) => {
       const wq = rq.map(q => q.clone()), wp = rp.map(p => p.clone()), hecho = new Set<number>();
       /** coloca un hueso con el giro que se le pide respecto a su reposo */
       const pon = (i: number, d: THREE.Quaternion) => { wq[i].multiplyQuaternions(d, rq[i]); hecho.add(i); }, ve = (i: number) => wp[i].copy(sitio[i]).applyQuaternion(wq[padre[i]]).add(wp[padre[i]]);
@@ -153,20 +191,43 @@ export function marciales(cuerpo: THREE.Object3D, clips: THREE.AnimationClip[]):
       };
       // pelvis, espalda y cabeza
       const c = [0, 1, 2, 3, 4, 5].map(k => en(t, q => q.cad[k])), Rp = gira(c[3], c[4], c[5]), P = [0, 1, 2].map(k => en(t, q => q.pecho[k])), Rt = gira(P[0], P[1], P[2]), Yp = new Q().setFromAxisAngle(ARRIBA, c[3] * RAD);
-      pon(I.pelvis, Rp); wp[I.pelvis].set(c[0], c[1], c[2]); ([['spine_01', .28], ['spine_02', .62], ['spine_03', 1]] as const).forEach(([h, k]) => { ve(I[h]); pon(I[h], Rp.clone().slerp(Rt, k)); });
-      let gc = -P[0] % 360; gc = gc > 180 ? gc - 360 : gc < -180 ? gc + 360 : gc; const mira = Math.max(-68, Math.min(68, gc)) * (1 - suave(Math.abs(gc), 115, 175)), Rc = gira(P[0] + mira, P[1] * .25, P[2] * .35); ve(I.neck_01); pon(I.neck_01, Rt.clone().slerp(Rc, .45)); ve(I.head); pon(I.head, Rc);
+      pon(I.pelvis, Rp); wp[I.pelvis].set(c[0] * talla, c[1] * talla, c[2] * talla); ([['spine_01', .28], ['spine_02', .62], ['spine_03', 1]] as const).forEach(([h, k]) => { ve(I[h]); pon(I[h], Rp.clone().slerp(Rt, k)); });
+      const vueltas = Math.round(P[1] / 360) * 360, dobla = P[1] - vueltas, cabeceo = vueltas + dobla * (.25 + .75 * suave(Math.abs(dobla), 60, 120));      // la cabeza se queda a plomo, salvo en un mortal
+      let gc = -P[0] % 360; gc = gc > 180 ? gc - 360 : gc < -180 ? gc + 360 : gc; const mira = Math.max(-68, Math.min(68, gc)) * (1 - suave(Math.abs(gc), 115, 175)), Rc = gira(P[0] + mira, cabeceo, P[2] * .35); ve(I.neck_01); pon(I.neck_01, Rt.clone().slerp(Rc, .45)); ve(I.head); pon(I.head, Rc);
       // brazos: la clavícula acompaña a la mano cuando va lejos
-      const O = new V(0, 1.466, .017).sub(rp[I.spine_03]).applyQuaternion(Rt).add(wp[I.spine_03]);
+      const O = HOMBROS.clone().sub(rp[I.spine_03]).applyQuaternion(Rt).add(wp[I.spine_03]);
       (['mi', 'md'] as const).forEach((cual, k) => {
-        const l = k ? 'r' : 'l', m = brazos[k], eje = (x: Tres | undefined, y: Tres | undefined) => x ? v(x).applyQuaternion(Rt) : v(y!), meta = vec(t, q => eje(q[cual].c, q[cual].m)).add(O), polo = vec(t, q => { const e = v(q[cual].codo!); return q[cual].c ? e.applyQuaternion(Rt) : e; });
+        const l = k ? 'r' : 'l', m = brazos[k], eje = (x: Tres | undefined, y: Tres | undefined) => x ? v(x).applyQuaternion(Rt) : v(y!), meta = vec(t, q => eje(q[cual].c, q[cual].m)).multiplyScalar(alcance).add(O), polo = vec(t, q => { const e = v(q[cual].codo!); return q[cual].c ? e.applyQuaternion(Rt) : e; });
         const cl = I['clavicle_' + l]; ve(cl); const hombro = sitio[m.A].clone().applyQuaternion(Rt.clone().multiply(rq[cl])), a = hombro.clone().normalize(), b = meta.clone().sub(wp[cl]).normalize(), lejos = suave(meta.distanceTo(wp[cl].clone().add(hombro)), .30, .56), g = new Q().setFromUnitVectors(a, b), an = 2 * Math.acos(Math.min(1, Math.abs(g.w)));
-        pon(cl, new Q().slerp(g, an > 1e-3 ? Math.min(.34, .42 / an) * lejos : 0).multiply(Rt)); ve(m.A); const Rb = llega(m, meta, polo), fuera = wp[m.C].clone().sub(wp[m.B]).normalize(); pon(m.C, new Q().setFromAxisAngle(fuera, en(t, q => q[cual].giro!) * RAD * (k ? -1 : 1)).multiply(Rb));
+        pon(cl, new Q().slerp(g, an > 1e-3 ? Math.min(.34, .42 / an) * lejos : 0).multiply(Rt)); ve(m.A); const por = guia(k, t, meta.clone().sub(wp[m.A]).normalize(), polo), Rb = llega(m, meta, por), fuera = wp[m.C].clone().sub(wp[m.B]).normalize(), mano = new Q().setFromAxisAngle(fuera, en(t, q => q[cual].giro!) * RAD * (k ? -1 : 1)).multiply(Rb);
+        const suya = munecas[k]; if (llenas[0][cual].hoja) if (suelta && capta < 0 && !ensaya) { const u = curva(ts, ts.map((_, x) => x), t), i = Math.min(ts.length - 2, Math.floor(u)); mano.copy(Rb).multiply(suya[i].clone().slerp(suya[i + 1], u - i)); } else mano.premultiply(new Q().setFromUnitVectors(nudillos[k].clone().applyQuaternion(mano), vec(t, q => v(q[cual].hoja!).normalize()).normalize()));      // la muñeca pone la hoja donde se le pide, con el menor giro posible
+        if (capta >= 0) suya[capta] = Rb.clone().invert().multiply(mano);
+        if (llenas.some(q => q[cual].palma)) mano.premultiply(new Q().setFromAxisAngle(nudillos[k].clone().applyQuaternion(mano), en(t, q => q[cual].palma ?? 0) * RAD * (k ? 1 : -1)));
+        pon(m.C, mano);
+        // el arma no atraviesa a quien la lleva: si entra en el tronco o en la cabeza, la mano se aparta lo que haga falta
+        const van = aparta[k][Math.min(n - 1, Math.round(t * FPS))]; if (van?.lengthSq() && !ensaya) { llega(m, wp[m.C].clone().add(van), por); pon(m.C, mano); }
+        if (arma && mide && capta < 0 && (k || arma.dos)) for (let vez = 0; vez < 5; vez++) {
+          const E = k ? enD : enI, dir = E.hoja.clone().applyQuaternion(wq[m.C]), o = E.centro.clone().applyQuaternion(wq[m.C]).add(wp[m.C]), frente = new V(0, 0, 1).applyQuaternion(Rt), saca = new V(); let peor = .002;
+          for (const [a, b, radio] of [[wp[I.pelvis].clone().addScaledVector(frente, .02), wp[I.neck_01].clone().addScaledVector(frente, .02), .155], [wp[I.head].clone().add(new V(0, .06, .02).applyQuaternion(Rc)), wp[I.head].clone().add(new V(0, .13, .02).applyQuaternion(Rc)), .135]] as const) {
+            const e = b.clone().sub(a), l2 = e.lengthSq(); for (let x = arma.cola; x <= arma.punta; x += .04) { if (Math.abs(x) < .06) continue; const q = o.clone().addScaledVector(dir, x).sub(a), fuera = q.addScaledVector(e, -Math.max(0, Math.min(1, q.dot(e) / l2))), d = fuera.length(), hondo = radio * talla - d; if (hondo > peor) { peor = hondo; saca.copy(fuera).normalize().addScaledVector(frente, 1 - suave(d, .02, .08)).addScaledVector(dir, 0); saca.addScaledVector(dir, -saca.dot(dir)).normalize().multiplyScalar(hondo); } }
+          }
+          if (peor < .003) break; falta[k][f].add(saca); llega(m, wp[m.C].clone().add(saca), por); pon(m.C, mano);
+        }
       });
+      if (asta) { const w = Math.min(1, en(t, q => q.mi.ase ?? 1)), h = I.hand_l, m = brazos[0]; if (w > .002 || arma) {
+        const meta = new V(), giro = new Q(); resbala(asta, enD, enI, wp[I.hand_r], wq[I.hand_r], wp[h], wq[h], wp[m.A], (m.l1 + m.l2) * .985, meta, giro);
+        if (arma) {      // la izquierda no da la vuelta alrededor del asta de un fotograma a otro
+          const eje = enD.hoja.clone().applyQuaternion(wq[I.hand_r]); if (antesI && f && f < n) { const lleva = new Q().setFromUnitVectors(enI.hoja.clone().applyQuaternion(antesI), eje).multiply(antesI), g = giro.clone().multiply(lleva.clone().invert()); let an = 2 * Math.atan2(g.x * eje.x + g.y * eje.y + g.z * eje.z, g.w); an -= Math.round(an / (2 * Math.PI)) * 2 * Math.PI; if (Math.abs(an) > .20) { giro.copy(lleva.premultiply(new Q().setFromAxisAngle(eje, Math.sign(an) * .20))); resbala(asta, enD, enI, wp[I.hand_r], wq[I.hand_r], wp[h], giro.clone(), wp[m.A], (m.l1 + m.l2) * .985, meta, giro); } }
+          if (f < n) antesI = giro.clone();
+        }
+        meta.lerpVectors(wp[h].clone(), meta, w); giro.copy(wq[h].clone().slerp(giro, w));
+        llega(m, meta, guia(2, t, meta.clone().sub(wp[m.A]).normalize(), vec(t, q => { const e = v(q.mi.codo!); return q.mi.c ? e.applyQuaternion(Rt) : e; }))); wq[h].copy(giro);
+      } }
       // piernas: en el suelo manda el pie; en el aire, la cadera
       (['pi', 'pd'] as const).forEach((cual, k) => {
         const l = k ? 'r' : 'l', m = piernas[k], b = I['ball_' + l]; ve(m.A);
-        const planta = (q: Required<Clave>) => { const [x, z, g, talon] = q[cual].s!, bola = new V(x, rp[b].y, z); return rp[m.C].clone().sub(rp[b]).applyQuaternion(gira(g, talon, 0)).add(bola); };
-        const meta = vec(t, q => { const p = q[cual]; return p.s ? planta(q) : (p.k ? v(p.k).applyQuaternion(Yp) : v(p.m!)).add(wp[m.A]); }), aire = en(t, q => q[cual].s ? 0 : 1);
+        const planta = (q: Required<Clave>) => { const [x, z, g, talon] = q[cual].s!, bola = new V(x * talla, rp[b].y, z * talla); return rp[m.C].clone().sub(rp[b]).applyQuaternion(gira(g, talon, 0)).add(bola); };
+        const meta = vec(t, q => { const p = q[cual]; return p.s ? planta(q) : (p.k ? v(p.k).applyQuaternion(Yp) : v(p.m!)).multiplyScalar(talla).add(wp[m.A]); }), aire = en(t, q => q[cual].s ? 0 : 1);
         // en el aire el rumbo del pie es el de la pelvis, para que al pisar no tenga que dar la vuelta
         const rumbos = llenas.map(q => q[cual].s?.[2] ?? q.cad[3]), rumbo = curva(ts, rumbos, t), talon = en(t, q => q[cual].s?.[3] ?? 35);
         const polo = vec(t, q => q[cual].rod ? v(q[cual].rod!).applyQuaternion(Yp) : new V(0, 0, 1).applyQuaternion(new Q().setFromAxisAngle(ARRIBA, ((q[cual].s ? rumbo : c[3]) * .55 + c[3] * .45) * RAD)));
@@ -176,8 +237,17 @@ export function marciales(cuerpo: THREE.Object3D, clips: THREE.AnimationClip[]):
         const hondo = Math.max(rp[b].y - wp[b].y, .055 - wp[m.C].y); if (hondo < .002) break; meta.y += hondo; }
       });
       huesos.forEach((_, i) => { if (!hecho.has(i)) { if (padre[i] < 0) return; wq[i].multiplyQuaternions(wq[padre[i]], local[i]); } (padre[i] < 0 ? wq[i].clone() : wq[padre[i]].clone().invert().multiply(wq[i])).normalize().toArray(giros[i], f * 4); });
+      if (escudo) { const z = vec(t, q => v(q.cara).normalize()).normalize(), x = new V().crossVectors(vec(t, q => v(q.alza ?? [0, 1, 0])), z).normalize(); wq[I.spine_03].clone().invert().multiply(new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, new V().crossVectors(z, x), z))).toArray(escudo, f * 4); }
       wp[I.pelvis].clone().sub(rp[padre[I.pelvis]]).applyQuaternion(rq[padre[I.pelvis]].clone().invert()).toArray(pelvis, f * 3);
-    });
+    };
+    if (arma) { ensaya = true; tiempos.forEach(posa); ensaya = false; }
+    if (suelta) { ts.forEach((t, k) => { capta = k; posa(t, n + k); }); capta = -1; }      // lo que escribe fuera de las tablas se pierde: aquí solo interesan las muñecas
+    if (arma?.punta) for (let vez = 0; vez < 4; vez++) {      // cada ensayo mide lo que aún entra en el cuerpo y lo añade repartido
+      mide = true; falta = [0, 1].map(() => tiempos.map(() => new V())); tiempos.forEach(posa); mide = false;
+      falta.forEach((l, k) => l.forEach((_, x) => { const o = new V(); let peso = 0; for (let d = -7; d <= 7; d++) { const y = l[Math.max(0, Math.min(n - 1, x + d))], w = Math.exp(-d * d / 10) * (.004 + y.length()); o.addScaledVector(y, w); peso += w; } o.multiplyScalar(1 / peso); o.multiplyScalar(Math.min(1, x / 5, (n - 1 - x) / 5)); aparta[k][x] = (aparta[k][x] ?? new V()).clone().add(o); }));
+    }
+    antesI = undefined; tiempos.forEach(posa);
+    if (escudo) escudos!.set(nombre, escudo);
     // un cuaternión y su opuesto son el mismo giro: se elige siempre el más cercano al anterior
     for (const g of giros) for (let f = 1; f < n; f++) if (g[f * 4] * g[f * 4 - 4] + g[f * 4 + 1] * g[f * 4 - 3] + g[f * 4 + 2] * g[f * 4 - 2] + g[f * 4 + 3] * g[f * 4 - 1] < 0) for (let k = 0; k < 4; k++) g[f * 4 + k] *= -1;
     return new THREE.AnimationClip(nombre, dura, [new THREE.VectorKeyframeTrack('pelvis.position', tiempos, pelvis), ...huesos.map((h, i) => new THREE.QuaternionKeyframeTrack(h.name + '.quaternion', tiempos, giros[i])).filter((_, i) => padre[i] >= 0)]);

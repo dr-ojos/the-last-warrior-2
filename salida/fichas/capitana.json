@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "nombre": "Capitana",
+  "cuerpo": { "sexo": "mujer", "altura": 0.62, "musculo": 0.6, "peso": 0.45, "edad": 0.55, "hombros": 0.15, "cabeza": -0.3, "cuello": -0.3 },
+  "piezas": { "interior": "ronin", "cabeza": "kurogane", "cara": "kurogane", "cuello": "kurogane", "torso": "kurogane", "hombros": "kurogane", "brazos": "kurogane", "cintura": "kurogane", "piernas": "ronin", "pies": "ronin" },
+  "colores": { "piel": "#8a5a44", "malla": "#1d2026", "luz": "#ffb45a" },
+  "tonos": { "placa": "#6e1f2c", "piernas.placa": "#1b1e26", "pies.placa": "#1b1e26", "carmin": "#c8a15a" },
+  "casco": 0.9,
+  "arma": "katana"
+}

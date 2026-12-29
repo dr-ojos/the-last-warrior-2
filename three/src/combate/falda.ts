@@ -4,19 +4,21 @@
 import * as THREE from 'three';
 import { EsqueletoDePose } from './pose';
 
-const COLS = 20, FILAS = 6, N = COLS * (FILAS + 1), CINTURA = 1.05, PASO = 1 / 120;
-const GRAVEDAD = 13, FORMA = 26, FORMA_BAJO = 10, AIRE = 1.35, ONDA = 1.5, BRISA = .55, SUELTA = .42;
+const COLS = 20, FILAS = 6, N = COLS * (FILAS + 1), PASO = 1 / 120;
+const ALTA = 1.05, GRAVEDAD = 13, FORMA = 26, FORMA_BAJO = 10, AIRE = 1.35, ONDA = 1.5, BRISA = .55, SUELTA = .42;
 /** cápsulas de las piernas: de qué hueso a cuál, y radio en cada extremo */
 const PIERNAS: [string, string, number, number][] = [['thigh_l', 'calf_l', .105, .140], ['calf_l', 'foot_l', .130, .075], ['thigh_r', 'calf_r', .105, .140], ['calf_r', 'foot_r', .130, .075]];
 type V = THREE.Vector3; const v = () => new THREE.Vector3();
 const _a = v(), _b = v(), _d = v(), _n = v(), _o = v(), _x = v(), _y = v(), _z = v(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = v(), ARRIBA = new THREE.Vector3(0, 1, 0);
 const id = (i: number, j: number) => j * COLS + (i + COLS) % COLS;
 
-export interface Patron { reposo: THREE.Vector3[]; huesos: number }
+/** las mismas con una hakama ancha debajo, como la de Xiake */
+const ANCHAS: typeof PIERNAS = [['thigh_l', 'calf_l', .125, .182], ['calf_l', 'foot_l', .178, .105], ['thigh_r', 'calf_r', .125, .182], ['calf_r', 'foot_r', .178, .105]];
+export interface Patron { reposo: THREE.Vector3[]; huesos: number; /** alto del cuerpo respecto al del guerrero, si es otro */ talla?: number; /** lleva una hakama ancha debajo */ ancha?: boolean }
 /** Mide el faldón en las mallas marcadas con `_falda` y reparte sus vértices entre los cuatro nudos más cercanos de la rejilla. Se hace una vez, al cargar. */
 export function cortaFalda(cuerpo: THREE.Object3D): Patron | undefined {
   const mallas: THREE.SkinnedMesh[] = []; cuerpo.traverse(o => { if (o instanceof THREE.SkinnedMesh && o.geometry.attributes._falda) mallas.push(o); }); if (!mallas.length) return;
-  const huesos = mallas[0].skeleton.bones.length, p = v(); let bajo = CINTURA, sx = 0, sz = 0, n = 0;
+  const huesos = mallas[0].skeleton.bones.length, p = v(), cadera = _a.setFromMatrixPosition(mallas[0].skeleton.boneInverses[mallas[0].skeleton.bones.findIndex(b => b.name === 'pelvis')].clone().invert()).y, talla = Math.abs(cadera - 1) < .01 ? 1 : cadera, CINTURA = ALTA * talla; let bajo = CINTURA, sx = 0, sz = 0, n = 0;
   const cada = (f: (p: THREE.Vector3, g: THREE.BufferGeometry, k: number) => void) => { for (const m of mallas) { const g = m.geometry, si = g.attributes._falda; for (let k = 0; k < si.count; k++) if (si.getX(k) > .5) f(p.fromBufferAttribute(g.attributes.position, k).applyMatrix4(m.bindMatrix), g, k); } };
   cada(q => { bajo = Math.min(bajo, q.y); if (q.y > CINTURA - .08) { sx += q.x; sz += q.z; n++; } }); const cx = sx / n, cz = sz / n, alto = (CINTURA - bajo) / FILAS;
   const giro = (q: THREE.Vector3) => (Math.atan2(q.x - cx, q.z - cz) / (2 * Math.PI) + 1) % 1 * COLS, fila = (q: THREE.Vector3) => THREE.MathUtils.clamp((CINTURA - q.y) / alto, 0, FILAS);
@@ -34,7 +36,7 @@ export function cortaFalda(cuerpo: THREE.Object3D): Patron | undefined {
   }
   cada((q, g, k) => { const a = giro(q), b = Math.min(fila(q), FILAS - 1e-4), i = Math.floor(a), j = Math.floor(b), x = a - i, y = b - j; g.attributes.skinIndex.setXYZW(k, huesos + id(i, j), huesos + id(i + 1, j), huesos + id(i, j + 1), huesos + id(i + 1, j + 1)); g.attributes.skinWeight.setXYZW(k, (1 - x) * (1 - y), x * (1 - y), (1 - x) * y, x * y); });
   for (const m of mallas) m.geometry.deleteAttribute('_falda');
-  return { reposo, huesos };
+  return { reposo, huesos, talla };
 }
 
 export class Falda {
@@ -44,13 +46,14 @@ export class Falda {
   private piernas: { a: THREE.Object3D; b: THREE.Object3D; ra: number; rb: number; A: V; B: V; A0: V; B0: V; A1: V; B1: V; caja: THREE.Box3 }[];
   private listo = false; private t = 0; private antes = PASO; private marco = new THREE.Matrix4(); private marco0 = new THREE.Matrix4(); private pose = new THREE.Matrix4(); private giro = new THREE.Quaternion(); private recto = new THREE.Quaternion(); private meta = v(); private vel = v();
   constructor(patron: Patron, base: THREE.Skeleton) {
+    const T = patron.talla ?? 1, PATAS = (patron.ancha ? ANCHAS : PIERNAS).map(([a, b, ra, rb]) => [a, b, ra * T, rb * T] as const);
     this.rep = patron.reposo; this.p = this.rep.map(v); this.q = this.rep.map(v); const h = (n: string) => base.bones.findIndex(b => b.name === n), lugar = (n: string) => new THREE.Vector3().setFromMatrixPosition(base.boneInverses[h(n)].clone().invert());
     this.pelvis = base.bones[h('pelvis')]; this.invPelvis = base.boneInverses[h('pelvis')]; const cx = this.rep.slice(0, COLS).reduce((s, x) => s + x.x, 0) / COLS, cz = this.rep.slice(0, COLS).reduce((s, x) => s + x.z, 0) / COLS;
     this.fuera = this.rep.map(x => new THREE.Vector3(x.x - cx, 0, x.z - cz).normalize());
     for (let j = 0; j <= FILAS; j++) for (let i = 0; i < COLS; i++) { this.vert.push(j < FILAS ? this.rep[id(i, j)].distanceTo(this.rep[id(i, j + 1)]) : 0); this.hori.push(this.rep[id(i, j)].distanceTo(this.rep[id(i + 1, j)])); }
-    this.piernas = PIERNAS.map(([a, b, ra, rb]) => ({ a: base.bones[h(a)], b: base.bones[h(b)], ra, rb, A: v(), B: v(), A0: v(), B0: v(), A1: v(), B1: v(), caja: new THREE.Box3() }));
+    this.piernas = PATAS.map(([a, b, ra, rb]) => ({ a: base.bones[h(a)], b: base.bones[h(b)], ra, rb, A: v(), B: v(), A0: v(), B0: v(), A1: v(), B1: v(), caja: new THREE.Box3() }));
     // de pie nada empuja: si la tela ya roza la pierna en reposo, ese roce se le perdona
-    this.holgura = PIERNAS.map(([a, b, ra, rb]) => { const A = lugar(a), B = lugar(b), e = B.clone().sub(A), l = e.lengthSq(); return this.rep.map(x => { const t = THREE.MathUtils.clamp(_a.subVectors(x, A).dot(e) / l, 0, 1); return Math.min(0, x.distanceTo(_b.copy(A).addScaledVector(e, t)) - (ra + (rb - ra) * t)); }); });
+    this.holgura = PATAS.map(([a, b, ra, rb]) => { const A = lugar(a), B = lugar(b), e = B.clone().sub(A), l = e.lengthSq(); return this.rep.map(x => { const t = THREE.MathUtils.clamp(_a.subVectors(x, A).dot(e) / l, 0, 1); return Math.min(0, x.distanceTo(_b.copy(A).addScaledVector(e, t)) - (ra + (rb - ra) * t)); }); });
     const inv = this.rep.map((_, k) => this.marca(this.rep, k, new THREE.Matrix4()).invert()); this.esqueleto = new EsqueletoDePose([...base.bones, ...this.nudos], [...base.boneInverses, ...inv]);
   }
   /** sitio y orientación de un nudo: a lo ancho de la tela, a lo largo del hilo y hacia fuera */

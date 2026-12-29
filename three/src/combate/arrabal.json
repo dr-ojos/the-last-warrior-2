@@ -1,0 +1,49 @@
+{
+  "nodos": {
+    "pinos":[548,-18], "santuario":[548,9.5], "pagodas":[506,64], "bambu":[450,64],
+    "linternas":[450,-12], "pinar":[376,-12], "vado":[376,80], "loto":[370,146],
+    "cedros":[485,138], "monte":[474,190], "te":[412,192],
+    "ribera":[298,6], "isla":[305,80], "arces":[190,12], "canal":[268,20],
+    "dojo":[235,-40], "umbral":[180,9.5]
+  },
+  "sendas": [
+    {"a":"pinos","b":"linternas","nombre":"Senda de los zorros","radio":3.4,"via":[[534,-18],[523,-28],[519,-43],[506,-47],[486,-47],[477,-39],[472,-17],[464,-12]]},
+    {"a":"santuario","b":"pagodas","nombre":"Camino de las pagodas","radio":4.4,"via":[[548,33],[544,44],[529,47],[518,60],[514,64]]},
+    {"a":"pagodas","b":"bambu","nombre":"Aldea del bambú","radio":4.3,"via":[[487,64],[470,64]]},
+    {"a":"pagodas","b":"cedros","nombre":"Camino de los cedros","radio":3.8,"via":[[506,86],[528,104],[529,128],[516,138]]},
+    {"a":"cedros","b":"monte","nombre":"Ermita del monte","radio":4,"via":[[485,154],[499,164],[497,183],[487,190]]},
+    {"a":"monte","b":"te","nombre":"Jardín de té","radio":4.1,"via":[[458,190],[447,180],[431,180],[423,192]]},
+    {"a":"te","b":"loto","nombre":"Estanque de los lotos","radio":3.5,"via":[[405,192],[383,179],[383,160]]},
+    {"a":"cedros","b":"loto","nombre":"Paseo de piedra","radio":4.1,"via":[[455,138],[435,126],[417,128],[400,146]]},
+    {"a":"linternas","b":"bambu","nombre":"Calle de los tintoreros","radio":3.6,"via":[[450,6],[464,20],[464,41],[450,56]]},
+    {"a":"linternas","b":"pinar","nombre":"Barrio de las linternas","radio":4.6,"via":[]},
+    {"a":"bambu","b":"vado","nombre":"Bosque de bambú","radio":4,"via":[[436,64],[424,53],[408,52],[397,60],[390,80]]},
+    {"a":"pinar","b":"vado","nombre":"Pinar del río","radio":3.8,"via":[[376,12],[370,25],[371,39],[381,51],[381,71]]},
+    {"a":"vado","b":"loto","nombre":"Paseo de los sauces","radio":3.8,"via":[[376,103],[363,115],[363,136]]},
+    {"a":"pinar","b":"ribera","nombre":"Puente bermellón","radio":5.6,"via":[[363,-12],[352,0],[316,0],[306,6]]},
+    {"a":"vado","b":"isla","nombre":"Pasarela de madera","radio":3.5,"via":[[363,80],[352,92],[339,92],[330,76],[316,76]]},
+    {"a":"loto","b":"isla","nombre":"Puente de la luna","radio":4.3,"via":[[360,159],[348,159],[316,159],[308,145],[323,126],[323,113],[305,97]]},
+    {"a":"isla","b":"ribera","nombre":"Orilla de los pescadores","radio":4.2,"via":[[305,59],[293,45],[293,22]]},
+    {"a":"ribera","b":"canal","nombre":"Mercado del río","radio":4.2,"via":[[283,6],[277,18]]},
+    {"a":"canal","b":"arces","nombre":"Casas del canal","radio":4.2,"via":[[206,20]]},
+    {"a":"ribera","b":"dojo","nombre":"Camino del dōjō","radio":3.9,"via":[[298,-14],[282,-29],[273,-46],[250,-46]]},
+    {"a":"dojo","b":"arces","nombre":"Calle de los arqueros","radio":4,"via":[[215,-40],[207,-30],[208,-8],[190,0]]},
+    {"a":"arces","b":"umbral","nombre":"Camino de los arces","radio":4.5,"via":[]}
+  ],
+  "patios":[
+    {"id":"linternas","radio":8,"nombre":"Plaza de las linternas"},
+    {"id":"bambu","radio":8,"nombre":"Plaza de los tejedores"},
+    {"id":"loto","radio":10,"nombre":"Plaza del loto"},
+    {"id":"monte","radio":9,"nombre":"Ermita del monte"},
+    {"id":"dojo","radio":11,"nombre":"Patio del dōjō"},
+    {"id":"ribera","radio":8,"nombre":"Mercado del río"}
+  ],
+  "amuletos":[
+    {"z":602,"x":-18,"nombre":"Amuleto del pino","atributo":"vida","valor":20},
+    {"z":474,"x":190,"nombre":"Amuleto del monte","atributo":"aguante","valor":25}
+  ],
+  "guardias":[
+    {"z":334,"x":0,"nombre":"Guardias del puente","tipo":"recluta","cantidad":2},
+    {"z":235,"x":-40,"nombre":"Maestro del dōjō","tipo":"veterano","cantidad":1}
+  ]
+}

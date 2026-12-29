@@ -3,6 +3,9 @@ import * as THREE from 'three';
 import CameraControls from 'camera-controls';
 import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
+import { clone } from 'three/addons/utils/SkeletonUtils.js';
+import { Movimientos } from './combate/cuerpo';
+import { CARRERAS, rehechas } from './combate/estilos/carrera';
 
 const personajes = import.meta.glob<string>('../../salida/personajes/*.glb', { query: '?url', import: 'default', eager: true });
 const entornos = import.meta.glob<string>('../../salida/entornos/*.glb', { query: '?url', import: 'default', eager: true });
@@ -38,6 +41,7 @@ async function pon(tipo: 'personaje' | 'entorno', url: string | undefined) {
     puesto[tipo] = g; escena.add(g.scene);
     g.scene.traverse(o => { if (o instanceof THREE.Mesh) { o.castShadow = o.receiveShadow = true; o.frustumCulled = !(o instanceof THREE.SkinnedMesh); } });
     if (tipo === 'personaje') {
+      const suyas = g.animations.filter(a => (CARRERAS as readonly string[]).includes(a.name)); if (suyas.length === CARRERAS.length) { const como = rehechas(new Movimientos(clone(g.scene), suyas)); g.animations = g.animations.map(a => como.find(c => c.name === a.name) ?? a); }      // las carreras, como en el combate
       mezcla = new THREE.AnimationMixer(g.scene); accion = undefined;
       const lista = $<HTMLSelectElement>('clip'); lista.replaceChildren(...g.animations.map(a => new Option(a.name.replaceAll('_', ' '), a.name)));
       const pedido = new URLSearchParams(location.search).get('clip'); lista.value = g.animations.some(a => a.name === pedido) ? pedido! : g.animations[0]?.name ?? ''; anima(lista.value);

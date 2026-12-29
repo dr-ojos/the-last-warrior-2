@@ -11,8 +11,8 @@ from mathutils.bvhtree import BVHTree
 from mathutils.geometry import delaunay_2d_cdt
 from mathutils.kdtree import KDTree
 
-MAT = ['placa', 'mecanismo', 'cuero', 'tela', 'mimbre', 'traje', 'neon', 'neon_hoja', 'acero', 'piel', 'cuerda', 'cinta', 'porcelana', 'pelo', 'carmin', 'pintura']
-PLACA, MECA, CUERO, TELA, MIMBRE, TRAJE, NEON, HOJA, ACERO, PIEL, CUERDA, CINTA, PORCELANA, PELO, CARMIN, PINTURA = range(16)
+MAT = ['placa', 'mecanismo', 'cuero', 'tela', 'mimbre', 'traje', 'neon', 'neon_hoja', 'acero', 'piel', 'cuerda', 'cinta', 'porcelana', 'pelo', 'carmin', 'pintura', 'rostro']
+PLACA, MECA, CUERO, TELA, MIMBRE, TRAJE, NEON, HOJA, ACERO, PIEL, CUERDA, CINTA, PORCELANA, PELO, CARMIN, PINTURA, ROSTRO = range(17)
 A = lambda x: np.asarray(x, float)
 def uni(v): v = A(v); return v / np.maximum(np.linalg.norm(v, axis=-1, keepdims=True), 1e-12)
 def paso(x, a, b): t = np.clip((A(x) - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
@@ -147,7 +147,7 @@ class Globo(Campo):
 # ------------------------------------------------------------------ montaje
 class Obra:
     """Lista de piezas. `grupo` es el objeto final; `pesos`: un hueso, {hueso: peso}, 'rigido' (media de la piel que cubre) o 'cuerpo' (como la piel)"""
-    def __init__(s, cuerpo): s.cuerpo = cuerpo; s.piezas = []; s.grupo = 'peto'; s.peso = 'rigido'; s.parte = None
+    def __init__(s, cuerpo): s.cuerpo = cuerpo; s.piezas = []; s.grupo = 'peto'; s.peso = 'rigido'; s.parte = None; s.canto = .85      # caída del bisel: más de 1 da un filo vivo
     def pon(s, V, F, mat, pesos=None, parte=None, grupo=None):
         V = A(V); pesos = s.peso if pesos is None else pesos; parte = parte or s.parte; n = s.cuerpo.nombres; W = np.zeros((len(V), len(n)))
         if callable(pesos): pesos = pesos(V)
@@ -187,13 +187,13 @@ class Obra:
         Q.append(g); Q = np.concatenate(Q); q2, _, tri, *_ = delaunay_2d_cdt([Vector(q) for q in Q], E, [], 0, 1e-6); q2 = A([v[:] for v in q2]); tri = A([t for t in tri]).astype(int); cen = q2[tri].mean(1); tri = tri[dentro(cen, borde)]
         x = q2[tri]; ar = np.cross(x[:, 1] - x[:, 0], x[:, 2] - x[:, 0]); tri = tri[np.abs(ar) > 1e-10]; ar = ar[np.abs(ar) > 1e-10]; tri = np.where((ar < 0)[:, None], tri[:, ::-1], tri)
         def cima(q):
-            d = lejos(q, seg[0]); h = base + alto - bisel * .85 * (1 - np.clip(d / bisel, 0, 1)) + abomba * (1 - np.exp(-d / .018))
+            d = lejos(q, seg[0]); h = base + alto - bisel * s.canto * (1 - np.clip(d / bisel, 0, 1)) + abomba * (1 - np.exp(-d / .018))
             if relieve: h = h + relieve(nat(q)) * paso(d, 0, .01)
             return h + (onda(nat(q)) if onda else 0)
         h = cima(q2)
         for tr, w, d in cual: h -= d * (1 - np.clip((lejos(q2, tr) - w / 2) / .0011, 0, 1)) * paso(lejos(q2, seg[0]), 0, .003)
         n = nat(q2); V = [c.punto(n[:, 0], n[:, 1], h)]; F = [tuple(t) for t in tri]; k = len(q2)
-        cola = onda(nat(borde)) if onda else 0; anillos = [(borde, base + alto - bisel * .85 + cola), (borde, base + cola)] + ([] if dorso else [(paralela(borde, .005), base + .0008 + cola)])
+        cola = onda(nat(borde)) if onda else 0; anillos = [(borde, base + alto - bisel * s.canto + cola), (borde, base + cola)] + ([] if dorso else [(paralela(borde, .005), base + .0008 + cola)])
         for r, hh in anillos: z = nat(r); V.append(c.punto(z[:, 0], z[:, 1], np.broadcast_to(A(hh), len(r))))
         nb = len(borde)
         for j in range(len(anillos) - 1): F += [(k + (j + 1) * nb + i, k + (j + 1) * nb + (i + 1) % nb, k + j * nb + (i + 1) % nb, k + j * nb + i) for i in range(nb)]

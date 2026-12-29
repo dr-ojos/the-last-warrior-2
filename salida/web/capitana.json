@@ -1,0 +1,74 @@
+{
+ "nombre": "Capitana",
+ "arma": "katana",
+ "luz": "#ffb45a",
+ "alto": 1.778,
+ "huesos": 69,
+ "clips": 33,
+ "materiales": {
+  "kurogane_placa": {
+   "traje": "kurogane",
+   "material": "placa",
+   "repintado": true
+  },
+  "kurogane_mecanismo": {
+   "traje": "kurogane",
+   "material": "mecanismo"
+  },
+  "kurogane_cuero": {
+   "traje": "kurogane",
+   "material": "cuero"
+  },
+  "kurogane_porcelana": {
+   "traje": "kurogane",
+   "material": "porcelana"
+  },
+  "ronin_placa_pies": {
+   "traje": "ronin",
+   "material": "placa",
+   "repintado": true
+  },
+  "ronin_mecanismo": {
+   "traje": "ronin",
+   "material": "mecanismo"
+  },
+  "ronin_cuero": {
+   "traje": "ronin",
+   "material": "cuero"
+  },
+  "neon_ronin": {
+   "traje": "ronin",
+   "material": "neon"
+  },
+  "base_piel": {
+   "traje": "base",
+   "material": "piel",
+   "color": "#8a5a44"
+  },
+  "kurogane_cuerda": {
+   "traje": "kurogane",
+   "material": "cuerda"
+  },
+  "kurogane_tela": {
+   "traje": "kurogane",
+   "material": "tela"
+  },
+  "neon_kurogane": {
+   "traje": "kurogane",
+   "material": "neon"
+  },
+  "kurogane_carmin": {
+   "traje": "kurogane",
+   "material": "carmin",
+   "repintado": true
+  },
+  "ronin_tela": {
+   "traje": "ronin",
+   "material": "tela"
+  },
+  "ronin_traje": {
+   "traje": "ronin",
+   "material": "traje"
+  }
+ }
+}

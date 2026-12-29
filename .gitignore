@@ -15,3 +15,5 @@ unreal/**/Saved/
 salida/**/*.blend
 salida/**/*.fbx
 salida/**/*_texturas/
+# cuentas guardadas del creador de personajes: se rehacen solas
+salida/armaduras/ajuste/

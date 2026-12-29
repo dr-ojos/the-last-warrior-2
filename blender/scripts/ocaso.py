@@ -2,6 +2,10 @@
 import bpy
 import math
 import os
+import sys
+from mathutils import Matrix, Vector
+sys.path.insert(0,os.path.dirname(__file__))
+from flora import Flora, prepara_fbx
 import random
 from math import pi, tau, sin, cos, tan
 
@@ -276,21 +280,30 @@ for j in range(258):
 cierre('escombros')
 
 # Hiedra y helechos. Hojas con nervadura y puntas desiguales.
+plantas=Flora()
+def jardin(x,y,z):
+    a,b,h=punto(x,y,z)
+    return Vector((a,h,-b))
+
 def hiedra(x0,y0,z0,n):
     for j in range(n):
         x = x0+R(-1.38,1.38)
         y = y0+R(-.15,.17)
         z = z0+R(-.21,.22)
-        verde = tono((.077,.18,.103),R(.46,1.3))
+        verde = tono((.86,.56,.73),R(.46,1.3))
         largo = rng.randint(4,28)
         for l in range(largo):
             r = R(.13,.31)*(1-.66*l/largo)
             c = tono(verde,R(.5,1.39))
             dx = r*R(-1.22,1.22)
-            f = fila([(x,y,z),(x-r*.58,y-.09,z-r*.29),(x+dx,y-.17,z-1.42*r),
-                      (x+r*.68,y-.12,z-r*.42),(x,y-.23,z-r*.59)],c)
-            for a,b in [(0,1),(1,2),(2,3),(3,0)]:
-                F.append((f[a],f[b],f[4]))
+            # Cada hoja conserva un pliegue central y se estrecha hacia el extremo.
+            inicio=len(plantas.vertices)
+            for t in (0,.5,1):
+                for lado in (-1,1):
+                    p=jardin(x+dx*t+lado*r*.78,y-.17*t-.106*sin(pi*t),z-1.49*r*t)
+                    plantas.punto(p,9,(lado+1)/2,t,tono(c,.56+.56*t))
+            for f in [inicio,inicio+2]:
+                plantas.caras.append((f,f+1,f+3,f+2))
             z -= r*.76
             x += R(-.082,.082)
 for i,n in enumerate(pisos):
@@ -302,7 +315,7 @@ for i in (2,14):
     sector(tau*i/N,22.4)
     for x in ([5.8,3.6,-1.65] if i==2 else [-.3,1.7,5.6]):
         hiedra(x,-2.99,11.93,19)
-cierre('hiedra')
+plantas.cerrar('hiedra')
 
 # Hierba que ha echado raíces en las juntas del graderío.
 for _ in range(200):
@@ -314,10 +327,11 @@ for _ in range(200):
     for j in range(19):
         x,y = R(-.64,.64),R(-.16,.16)
         dx,h = R(-.32,.32),R(.12,.54)
-        pts = [(x-.035,y,z-.05),(x+.035,y,z-.05),(x+dx,y+R(-.23,.23),z+h)]
-        f = fila(pts,tono((.17,.23,.103),R(.3,1.15)))
-        F.extend([f,f[::-1]])
-cierre('hierbas')
+        dy=R(-.23,.23)
+        c=tono((.83,.77,.6),R(.3,1.15))
+        if j%4==0:
+            plantas.brote(jardin(x,y,z-.035),14,angulo+dx*5,h*.54,h*.85,h+dy*.13,.065,c)
+plantas.cerrar('hierbas')
 
 # Herrajes de los estandartes y braseros.
 laton = (.92,.50,.145)
@@ -557,60 +571,22 @@ for idx in (2,14):
         extruye([corona(1.09,a),corona(1.14,a),corona(1.14,b),corona(1.09,b)],-2.48,.15,bronce)
 cierre('relieves')
 
-# Arces azotados por el viento. Ramificaciones cónicas y hojas lobuladas en racimos.
-from mathutils import Vector, Matrix
-def rama(raiz,punta,r,s):
-    eje=(punta-raiz).normalized()
-    normal=eje.orthogonal().normalized()
-    radio=eje.cross(normal)
-    anillos=[]
-    for p,q in [(raiz,r),(punta,s)]:
-        anillos.append(fila([tuple(p+q*(normal*cos(tau*i/6)+radio*sin(tau*i/6))) for i in range(6)],(.073,.036,.047)))
-    une(*anillos)
-
-def copa(p):
-    for _ in range(34):
-        x,y,z=p+Vector((R(-.68,.68),R(-.56,.56),R(-.31,.32)))
-        a=R(0,tau)
-        hojas=[]
-        r=R(.095,.26)
-        color=tono(rng.choice([(.66,.043,.024),(.48,.014,.033),(.9,.104,.016)]),R(.36,1.1))
-        for i in range(10):
-            b=a+i*tau/10
-            q=r*(.39 if i%2 else 1.)
-            hojas.append((x+cos(b)*q,y+sin(b)*q*.7,z+sin(b)*q*.74-q*.22))
-        F.append(fila(hojas,color))
-
-def tronco(p,d,r,n):
-    q=p+d
-    rama(p,q,r,r*.59)
-    if n==0:
-        copa(q)
-        return
-    for i in range(3):
-        w=Vector((R(-.8,.91),R(-.8,.8),R(-.42,.72)))
-        tronco(q,d*.53+w*(.37+.34*n),r*.53,n-1)
+# Arces sobre la última grada. Los cuatro mantienen los claros hacia el valle.
 for a,h in [(1.04,6.7),(-1.35,4.7),(2.43,5.1),(-2.12,4.9)]:
     sector(a,19.84)
-    tronco(Vector((0,0,.74)),Vector((-1.66,.28,h)),.51,3)
-cierre('follaje')
+    arce=Flora().arbol('arce',h/5.1)
+    arce.location=punto(0,0,.72)
+    arce.rotation_euler.z=pi-a
 
-# Hierbas largas, espigas y matas contra la base de los sillares.
+# Espigas y matas al pie del graderío.
 for j in range(150):
     a=R(.1,tau-.44)
     sector(a,R(13.65,15.92))
-    for i in range(12):
-        x=R(-.38,.38)
-        y=R(-.21,.21)
-        h=R(.21,.87)
-        dx=R(-.47,.47)
-        c=tono((.24,.21,.079),R(.4,1.18))
-        f=fila([(x-.026,y,0),(x+.026,y,0),(x+.017+dx*.3,y,h*.74),
-                (x+dx,y+.02,h),(x-.017+dx*.3,y,h*.74)],c)
-        F.append(f)
-        if i%5==0:
-            F.append(fila([(x+dx-.045,y,h-.14),(x+dx+.045,y,h-.1),(x+dx+.09,y,h+.11)],(.64,.44,.18)))
-cierre('hierbas')
+    for i in range(4):
+        p=jardin(R(-.38,.38),R(-.21,.21),-.028)
+        h=R(.26,.79)
+        plantas.brote(p,6 if i%2 else 14,R(0,tau),h*.57,h*.89,h,.079,(.97,.72,.42))
+plantas.cerrar('hierbas')
 
 # Toda la corona arquitectónica se aleja sin mover los acueductos.
 # Conservamos la densidad y la escala de las losas del centro.
@@ -647,7 +623,6 @@ for o in list(bpy.context.scene.objects):
 
 # Oclusión estática por vértice en los huecos, calculada contra toda la arquitectura.
 # Se graba en Color para conservarla sin luces ni texturas auxiliares en ambos motores.
-from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 bpy.context.view_layer.update()
 objetos = [o for o in bpy.context.scene.objects if not o.name.startswith(('acropolis','acueductos','hierbas','hiedra','pendon','follaje'))]
@@ -682,5 +657,6 @@ base = os.path.abspath('salida/entornos/ocaso')
 bpy.context.preferences.filepaths.save_version = 0
 bpy.ops.wm.save_as_mainfile(filepath=base+'.blend', compress=True)
 bpy.ops.export_scene.gltf(filepath=base+'.glb', export_vertex_color='ACTIVE', export_animations=False)
-bpy.ops.export_scene.fbx(filepath=base+'.fbx', object_types={'MESH'}, mesh_smooth_type='FACE', colors_type='LINEAR', bake_anim=False, axis_forward='-Z', axis_up='Y')
+prepara_fbx()
+bpy.ops.export_scene.fbx(filepath=base+'.fbx', path_mode='COPY', embed_textures=True, object_types={'MESH'}, mesh_smooth_type='FACE', colors_type='LINEAR', bake_anim=False, axis_forward='-Z', axis_up='Y')
 print('ARENA', base, sum(len(o.data.loop_triangles) for o in bpy.data.objects), 'triángulos')

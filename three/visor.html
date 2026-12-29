@@ -1,0 +1,14 @@
+<!doctype html>
+<html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>The Last Warrior 2 · Visor</title>
+<style>
+html,body{margin:0;height:100%;background:#12141a;color:#e9e4d8;font:14px/1.4 system-ui,sans-serif;overflow:hidden}
+canvas{display:block}
+#panel{position:fixed;left:16px;top:16px;display:grid;gap:8px;width:230px;padding:14px;background:#12141ae0;border-radius:8px}
+h1{margin:0;font-size:15px;font-weight:600}label{display:grid;gap:3px;color:#a9a496;font-size:12px}
+select{font:inherit;font-size:14px;color:#e9e4d8;background:#232733;border:1px solid #3a4050;border-radius:5px;padding:6px}
+#datos{color:#a9a496;font-size:12px;font-variant-numeric:tabular-nums;white-space:pre-line}
+</style></head><body>
+<div id="panel"><h1>Visor de personajes y arenas</h1>
+<label>Personaje<select id="personaje"></select></label><label>Entorno<select id="entorno"></select></label><label>Animación<select id="clip"></select></label>
+<label>Velocidad<select id="ritmo"><option value="1">Normal</option><option value="0.5">Media</option><option value="0.2">Muy lenta</option><option value="0">Pausa</option></select></label>
+<div id="datos"></div></div><script type="module" src="/src/visor.ts"></script></body></html>

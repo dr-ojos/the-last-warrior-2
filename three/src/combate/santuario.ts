@@ -52,30 +52,15 @@ const ondula = /* glsl */`
   transformed.z+=a*(.26*sin(t*1.21+uv.x*4.-uv.y*6.));
   transformed.y+=a*.19*sin(t+uv.x*3.);
 `;
-const mece = /* glsl */`
-  float a=clamp(position.y*.56,0.,1.)*viento;
-  transformed.x+=a*.094*sin(tiempo*2.2+dot(position,vec3(.56,1.5,.78)));
-  transformed.z+=a*.055*sin(tiempo*3.03+position.x);
-`;
-function mueve(m:THREE.Material,u:Datos,tela:boolean) {
-  m.onBeforeCompile = s => {
-    Object.assign(s.uniforms,u);
-    s.vertexShader='uniform float tiempo,viento;\n'+s.vertexShader.replace('#include <begin_vertex>',
-      '#include <begin_vertex>\n'+(tela?ondula:mece));
-  };
-  m.customProgramCacheKey=()=>tela?'seda':'hojas';
-}
-export function plantas(o:THREE.Mesh,u:Datos) {
-  const m=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
-  o.material=m;
-  o.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
-  mueve(m,u,false);mueve(o.customDepthMaterial,u,false);
-}
 export function tejido(o:THREE.Mesh,u:Datos) {
   const m=new THREE.MeshStandardMaterial({side:THREE.DoubleSide,roughness:.8});
   o.material=m;
   o.customDepthMaterial=new THREE.MeshDepthMaterial({depthPacking:THREE.RGBADepthPacking});
-  mueve(o.customDepthMaterial,u,true);
+  o.customDepthMaterial.onBeforeCompile=s=>{
+    Object.assign(s.uniforms,u);
+    s.vertexShader='uniform float tiempo,viento;\n'+s.vertexShader.replace('#include <begin_vertex>',
+      '#include <begin_vertex>\n'+ondula);
+  };
   m.onBeforeCompile=s=>{
     Object.assign(s.uniforms,u);
     s.vertexShader='varying vec2 panoUV; uniform float tiempo,viento;\n'+

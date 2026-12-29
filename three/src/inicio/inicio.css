@@ -1,0 +1,33 @@
+/* La página de inicio: menú a la izquierda y el personaje elegido, en 3D, a la derecha. Colores y letra, los del HUD (combate.css). */
+#portada{position:fixed;inset:0;overflow:hidden;background:linear-gradient(90deg,#060717f2 0,#080920e8 30%,#0a0a2030 54%,#06071a26 76%,#06071aa0 100%),linear-gradient(#0000 72%,#060717d0),url("/inicio/fondo.jpg") center/cover,var(--tinta)}
+#escaparate{position:absolute;inset:0;width:100%;height:100%;cursor:grab;touch-action:pan-y;transition:opacity .25s}#escaparate:active{cursor:grabbing}.trae #escaparate{opacity:.35}
+.menu{position:absolute;left:0;top:0;bottom:0;width:min(600px,46vw);padding:26px 14px 0 clamp(24px,3.6vw,60px);overflow:auto;scrollbar-width:thin;scrollbar-color:#8489ba70 #0000;display:flex;flex-direction:column;gap:12px}.menu>*{flex:none}
+.logo{align-self:flex-start;font:normal clamp(44px,4.6vw,66px)/.86 var(--rotulo);letter-spacing:.01em;text-transform:uppercase;transform:skew(-9deg);transform-origin:0 100%;color:#fff;text-shadow:3px 3px 0 #0b0c22}.logo small{display:block;font-size:.40em;line-height:1.2;color:var(--agua);letter-spacing:.06em}.logo b{font-weight:400;color:var(--sangre)}
+.menu h2{margin-top:6px;font:normal clamp(24px,2vw,30px)/1.1 var(--rotulo);letter-spacing:.02em;text-transform:uppercase;transform:skew(-9deg);transform-origin:0 100%}.menu h2 em{font-style:normal;color:var(--agua)}
+.menu h3{margin-top:4px;font:normal 20px/1.1 var(--rotulo);letter-spacing:.03em;text-transform:uppercase;transform:skew(-9deg);transform-origin:0 100%}
+#elenco{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#elenco button,#lugares button{position:relative;border:0;padding:0;color:#fff;background:#8489ba80;text-align:left;clip-path:polygon(10px 0,100% 0,100% calc(100% - 10px),calc(100% - 10px) 100%,0 100%,0 10px)}
+#elenco button{aspect-ratio:1.24;--sitio:50% 42%}#lugares button{aspect-ratio:1.62}
+:is(#elenco,#lugares) button::before{content:"";position:absolute;inset:2px;clip-path:inherit;background:linear-gradient(#0000 40%,#07081ae0 86%),var(--foto) var(--sitio,center)/cover #14162f;filter:brightness(.8) saturate(.85);transition:filter .15s}
+:is(#elenco,#lugares) button:is(:hover,[aria-checked=true])::before{filter:none}
+#elenco button[aria-checked=true]{background:linear-gradient(145deg,#fff,var(--suyo) 45%)}#lugares button[aria-checked=true]{background:linear-gradient(145deg,#fff,var(--agua) 45%)}
+#elenco button[aria-checked=true]::before,#lugares button[aria-checked=true]::before{inset:3px}
+:is(#elenco,#lugares) button span{position:absolute;left:9px;right:6px;bottom:7px;font:800 13px/1.15 system-ui;text-shadow:0 1px 3px #000}#lugares button small{display:block;color:var(--agua);font:700 11px/1.3 system-ui}
+:is(#elenco,#lugares) button:focus-visible{outline:0}:is(#elenco,#lugares) button:focus-visible::after{content:"";position:absolute;inset:5px;border:2px solid #fff;clip-path:none}
+#lugares{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+#frase{font-size:17px;line-height:1.4}#lugar-frase{min-height:2.8em;font-size:15px;line-height:1.4;color:#d5d7ef}
+.datos{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:6px;font:700 14px/1.5 system-ui;color:var(--e-luz)}.datos kbd{padding:0 7px;font:900 12px/18px system-ui;color:var(--e-tinta);background:var(--e-cuerpo)}
+.campo{display:flex;align-items:center;gap:10px;font-size:15px}.campo select{flex:1;min-width:0;min-height:40px;padding:4px 10px;border:1px solid var(--linea);border-radius:2px;background:#171a36;color:#fff}.campo input{width:20px;height:20px;accent-color:#25c4ff}
+.pie{position:sticky;bottom:0;margin-top:auto;padding:10px 0 22px;display:flex;align-items:center;gap:10px;background:linear-gradient(#0000,#080a1f 16px)}#jugar{flex:1;min-height:60px;padding-inline:20px;font-size:28px}.pie .placa{min-height:60px;padding:4px 14px}
+.figura{position:absolute;right:3vw;bottom:26px;width:47vw;display:grid;grid-template-columns:auto minmax(0,auto) auto;justify-content:center;align-items:center;gap:4px 18px;text-align:center;pointer-events:none}.figura button{pointer-events:auto;width:46px;font-size:26px;padding:0}
+#su-nombre{font:normal clamp(34px,3.8vw,58px)/1 var(--rotulo);text-transform:uppercase;transform:skew(-9deg);text-shadow:3px 3px 0 var(--e-tinta),0 0 22px #0009}#su-arma{margin-top:6px;font-weight:700;color:var(--e-luz);text-shadow:0 1px 4px #000}
+.nota{grid-column:1/-1;font-size:14px;color:#d5d7ef;text-shadow:0 1px 4px #000}
+#teclas{width:min(760px,92vw);max-height:86vh;padding:26px 30px;border:1px solid #9a92ff;background:#0b0d22;color:var(--hueso);overflow:auto}#teclas::backdrop{background:#05061acc}#teclas h2{margin-bottom:16px;font:normal 32px/1 var(--rotulo);text-transform:uppercase;transform:skew(-9deg)}#teclas form{margin-top:20px}
+@media(max-height:960px){.menu{gap:8px;padding-top:18px}.logo{font-size:52px}#lugares button{aspect-ratio:1.75}}
+@media(max-height:820px){.menu{gap:8px;padding-top:16px}.logo{font-size:44px}#elenco button{aspect-ratio:1.55}#jugar,.pie .placa{min-height:50px}}
+@media(max-width:900px){
+  #portada{overflow:auto;background:linear-gradient(#06071a30 0,#06071a30 30vh,#080920f5 52vh),url("/inicio/fondo.jpg") 60% 0/auto 60vh no-repeat,var(--tinta)}
+  #escaparate{height:100vh}.logo{position:absolute;left:20px;top:16px;font-size:36px}.figura{position:relative;right:auto;bottom:auto;width:auto;margin-top:42vh;padding:0 16px}.nota{display:none}
+  .menu{position:relative;width:auto;padding:16px 20px 28px;overflow:visible}#portada{display:flex;flex-direction:column}.figura{order:1}.menu{order:2;position:static}#lugares{grid-template-columns:repeat(2,1fr)}
+}
+@media(prefers-reduced-motion:reduce){#escaparate,:is(#elenco,#lugares) button::before{transition:none}}
