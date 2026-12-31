@@ -21,7 +21,8 @@ export const TEMPLES: Record<Tipo, Temple> = {
   veterano: { respira: .30, hondo: 1, mece: .022, compas: .17, pulso: 1.8, peso: 1 },
   campeon: { respira: .22, hondo: 1.5, mece: .024, compas: .10, pulso: 1.2, peso: 1.2 },
   kitsune: { respira: .16, hondo: .8, mece: .034, compas: .11, pulso: 2.4, peso: 1.1 },
-  kurogane: { respira: .19, hondo: 1.6, mece: .014, compas: .08, pulso: .8, peso: 1.15 }
+  kurogane: { respira: .19, hondo: 1.6, mece: .014, compas: .08, pulso: .8, peso: 1.15 },
+  verdugo: { respira: .17, hondo: 1.7, mece: .020, compas: .09, pulso: .7, peso: 1.25 }
 };
 
 type Cad = [number, number, number, number, number, number];
@@ -79,6 +80,6 @@ const CICLOS: Partial<Record<Tipo, Clave[]>> = {
     con(KUROGANE, 8.2)]
 };
 /** nombre de la animación con que espera cada tipo; Rai y Xiake traen la suya con el nombre común */
-export const espera = (tipo?: Tipo) => tipo && CICLOS[tipo] ? 'Reposo_' + tipo : 'Sword_Idle';
+export const espera = (tipo?: Tipo) => tipo && (CICLOS[tipo] || tipo === 'verdugo' /* el suyo, en verdugo-golpes.ts */) ? 'Reposo_' + tipo : 'Sword_Idle';
 /** Las esperas del guerrero y de los rivales, sobre el esqueleto de `cuerpo`. */
 export const reposos = (cuerpo: THREE.Object3D, clips: THREE.AnimationClip[]) => marciales(cuerpo, clips, Object.fromEntries(Object.entries(CICLOS).map(([t, c]) => ['Reposo_' + t, c!])), undefined, true);

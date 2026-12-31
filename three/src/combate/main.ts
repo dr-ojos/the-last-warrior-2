@@ -18,6 +18,7 @@ import { talismanes } from './amuletos';
 import { planoDistrito } from './plano-distrito';
 import { Sonido, type Ruido } from './sonido';
 import { DT, RelojDeCombate } from './reloj';
+import { FuegoVerdugo } from './verdugo-fuego';
 import { Mundo } from './mundo';
 import { cargaMundo } from './mundo-datos';
 import { Dragon, RELATO, type Viaje } from './dragon';
@@ -30,6 +31,7 @@ const modo = new URLSearchParams(location.search).get('modo');
 /** con quién se juega: ?heroe=rai, xiake, ronin, ren, kira o capitana; sin nada, el Último Guerrero. Ronin se llama `errante` por dentro: aquí «ronin» ya era la armadura del Último Guerrero. */
 const { heroe, vestido } = elenco(new URLSearchParams(location.search)); if (vestido) equipa(vestido);
 /** de quién es el especial que se hace */ const tecnica = heroe;
+/** ?modo=coliseo&duelo=verdugo: un combate de prueba contra un jefe que no está en ninguna oleada */ const duelo = modo === 'coliseo' && new URLSearchParams(location.search).get('duelo') === 'verdugo';
 const aventura = modo === 'senda', historia = !modo || modo === 'historia';
 /** La Senda del Dragón: va sobre el mundo abierto, con sus propios datos, reglas y luz */ const capital = modo === 'capital', senda = modo === 'dragon' || capital;   // la capital es la ciudad a la que baja la senda: mismas reglas, otro lugar
 const abierto = modo === 'mundo' || senda;
@@ -46,13 +48,13 @@ const plano = ciudad && !abierto ? planoDistrito($('mapa')) : undefined;
 function partida() {
   const semilla = Date.now() & 0xffff;
   const p = terreno && senda ? new Dragon(semilla, terreno, viaje, capital ? RELATO_CAPITAL : RELATO) : terreno ? new Mundo(semilla, terreno, zona) : ciudad ? new Distrito(semilla,historia?'templo':'avenida') : aventura ? new Travesia(semilla) : new Partida(semilla);
-  p.encarna(heroe); return p;
+  p.encarna(heroe); if (duelo) p.oleadas = [['verdugo']]; return p;
 }
 let oteando = false, /** segundos de vista alzada al llegar a un capítulo */ alza = 0;
 if (abierto) { addEventListener('keydown', e => { if (e.code === 'KeyR') oteando = true; }); addEventListener('keyup', e => { if (e.code === 'KeyR') oteando = false; }); addEventListener('blur', () => { oteando = false; }); }
 let camino: ((p:Travesia)=>void) | undefined;
 let etapa: Etapa | undefined;
-let p = partida(), figuras = new Map<number, Figura>(), jugando = false, pausado = false, fin = 0, efectos: Efectos, especial: Especial, acerca = 0, taller: Taller, reserva: Figura[] = [];
+let p = partida(), figuras = new Map<number, Figura>(), jugando = false, pausado = false, fin = 0, efectos: Efectos, fragua: FuegoVerdugo | undefined, especial: Especial, acerca = 0, taller: Taller, reserva: Figura[] = [];
 const luzSuelo = new THREE.Color();
 /** Cómo suena el especial de cada estilo: en cada pasada y al empezar el remate. Ruido, volumen, tono y cuánto sube el tono de una pasada a otra. */
 const SUENA: Record<Estilo, Record<'pasa' | 'remate', [Ruido, number, number, number?][]>> = {
@@ -64,11 +66,11 @@ const SUENA: Record<Estilo, Record<'pasa' | 'remate', [Ruido, number, number, nu
   marcial: { pasa: [['golpe', .55, .9, .05], ['corte', .3, .8]], remate: [['aviso', .7, .55], ['caida', .3, .5]] }
 };
 /** cuánto se inclina hacia arriba el estallido de cada golpe del cuerpo */
-const SUBE: Record<string, number> = { ...Object.fromEntries(ESTILOS.flatMap(e => Object.entries(DATOS[e].aire).map(([n, [, , , sube]]) => [`${PREFIJO[e]}_${n}`, sube ? sube * 1.6 : .15]))), puno3: .9, dragon: 2.2, cap_rodilla: 1.1, cap_bota: .25, cap_carga: .2, cap_hombro: .12, pie1: .25, barrido: .35, rai_alzada: .9, rai_vuelo: 2.2, rai_patada: .25, rai_sentencia: 1.1, rai_embate: .12, rai_carga: .2, xia_grulla: .25, xia_escalera: 1.2, xia_marea: .15, xia_abanico: .3, err_empellon: .25, err_barre: .35, err_rechazo: .1, ren_patada: .25, ren_talon: .3, ren_tornado: .3, kir_patada: .25, kir_giro: .3, kir_luna: 1.8 };
+const SUBE: Record<string, number> = { ...Object.fromEntries(ESTILOS.flatMap(e => Object.entries(DATOS[e].aire).map(([n, [, , , sube]]) => [`${PREFIJO[e]}_${n}`, sube ? sube * 1.6 : .15]))), puno3: .9, dragon: 2.2, cap_rodilla: 1.1, cap_bota: .25, cap_carga: .2, cap_hombro: .12, pie1: .25, barrido: .35, rai_alzada: .9, rai_vuelo: 2.2, rai_patada: .25, rai_sentencia: 1.1, rai_embate: .12, rai_carga: .2, xia_grulla: .25, xia_escalera: 1.2, xia_marea: .15, xia_abanico: .3, err_empellon: .25, err_barre: .35, err_rechazo: .1, ren_patada: .25, ren_talon: .3, ren_tornado: .3, kir_patada: .25, kir_giro: .3, kir_luna: 1.8, kir_torbellino: .5, ren_replica: 1.1, ren_ascenso: 1.6, ver_cornada: 1.1, ver_garra: .1 };
 /** los cortes y barridos a ras de suelo, y las patadas de frente, que dan en el vientre */
 const suyos = (si: (a: Ataque) => boolean) => ESTILOS.flatMap(e => Object.entries(DATOS[e].ataques)).filter(([, a]) => si(a)).map(([n]) => n).join('|');
-const BAJOS = new RegExp(`^(barrido|siega|rai_siega|xia_junco|err_raiz|err_barre|ren_siega|kir_cola|cap_rasante)$|^(${suyos(a => !!a.golpes[0].bajo)})$`), DE_FRENTE = new RegExp(`^(pie1|xia_grulla|err_empellon|ren_patada|kir_patada|cap_bota)$|^(${suyos(a => !!a.golpes[0].con?.startsWith('pie') && !!a.golpes[0].recto)})$`), DE_FUEGO = new RegExp(`^(errante|ren|kira|capitana|${ESTILOS.join('|')})$`);
-/** cómo suena el aire al cortar: grave cuanto más pesa el arma */ const TIMBRE: Record<string, number> = { rai: .86, errante: .80, ren: 1.18, lanza: 1.08, hacha: .74, dobles: 1.2, mandoble: .72 };
+const BAJOS = new RegExp(`^(barrido|siega|rai_siega|xia_junco|err_raiz|err_barre|ren_siega|kir_cola|cap_rasante)$|^(${suyos(a => !!a.golpes[0].bajo)})$`), DE_FRENTE = new RegExp(`^(pie1|xia_grulla|err_empellon|ren_patada|kir_patada|cap_bota)$|^(${suyos(a => !!a.golpes[0].con?.startsWith('pie') && !!a.golpes[0].recto)})$`), DE_FUEGO = new RegExp(`^(verdugo|errante|ren|kira|capitana|${ESTILOS.join('|')})$`);
+/** cómo suena el aire al cortar: grave cuanto más pesa el arma */ const TIMBRE: Record<string, number> = { rai: .86, errante: .80, ren: 1.18, lanza: 1.08, hacha: .74, dobles: 1.2, mandoble: .72, verdugo: .6 };
 /** el golpe del ataque que está entrando ahora: en los de Rai se alternan escudo y espada */
 function golpeDe(l?: Luchador) { const g = l?.ataque?.golpes; return g && (g.find(h => l!.tClip <= h.hasta + .02) ?? g.at(-1)); }
 
@@ -156,6 +158,7 @@ function cuenta(s: Suceso) {
   switch (s.tipo) {
     case 'corte': {
       if (!de?.ataque || !de.nombreAtaque) break; const i = de.ataque.golpes.findIndex(g => de.tClip <= g.hasta), caminos = taller.caminos.get(de.nombreAtaque)!;
+      if (de.nombreAtaque === 'ver_rugido') { fragua?.ruge(de); mundo.ambiente.impacto(de.x, de.z, true, false); mundo.sacude(.6); efectos.polvo(de.x, de.z, 16, cotaSuelo(de.z)); sonido.suena('aviso', .9, lado(de), .34); sonido.suena('caida', .7, lado(de), .5); break; }
       if (de.nombreAtaque !== 'punetazo') efectos.corte(de, caminos[i < 0 ? caminos.length - 1 : i], s.fuerte, COLORES[de.tipo]); if (s.fuerte && de !== p.yo) efectos.polvo(de.x, de.z, 5, cotaSuelo(de.z));
       const con = golpeDe(de)?.con, cuerpo = !!con, metal = con === 'escudo'; if (BAJOS.test(de.nombreAtaque) && !moja(de.x, de.z, 1.1)) efectos.polvo(de.x, de.z, 14, cotaSuelo(de.z));
       sonido.suena(s.fuerte ? 'corteFuerte' : 'corte', de === p.yo ? .55 : .4, lado(de), metal ? .62 : cuerpo ? .8 : TIMBRE[de.tipo] ?? 1); break;
@@ -165,12 +168,13 @@ function cuenta(s: Suceso) {
       const a = p.buscar(s.a)!, y = 1.2 * FICHAS[a.tipo].escala, dir = Math.atan2(a.x - de!.x, a.z - de!.z), mio = a === p.yo; figura(a).destello = 1; figura(a).cuerpo.sacude(dir, s.fuerte || s.critico ? 1.15 : .75);
       const con = golpeDe(de)?.con, fuerte = s.fuerte || s.critico, metal = con === 'escudo', rai = de?.tipo === 'rai', xiake = de?.tipo === 'xiake';
       if (metal) efectos.impactoEscudo(s.x, cotaSuelo(s.z) + (de!.nombreAtaque === 'rai_yunque' || de!.nombreAtaque === 'rai_caida' ? .85 : 1.25) * FICHAS[a.tipo].escala, s.z, dir, fuerte, COLORES[de!.tipo], SUBE[de!.nombreAtaque!]); else if (DE_FUEGO.test(de!.tipo)) efectos.impactoFuego(s.x, (con ? (BAJOS.test(de!.nombreAtaque!) ? .3 : con.startsWith('pie') && !DE_FRENTE.test(de!.nombreAtaque!) ? 1.35 : 1.25) * FICHAS[a.tipo].escala : BAJOS.test(de!.nombreAtaque ?? '') ? .4 : y) + pisado, s.z, dir, fuerte, de!.tipo, !!con, SUBE[de!.nombreAtaque!]); else if (con) efectos[xiake ? 'impactoTinta' : 'impactoSeco'](s.x, cotaSuelo(s.z) + (de!.nombreAtaque === 'barrido' ? .3 : con.startsWith('pie') && de!.nombreAtaque !== 'pie1' && de!.nombreAtaque !== 'xia_grulla' ? 1.35 : 1.25) * FICHAS[a.tipo].escala, s.z, dir, fuerte, COLORES[de!.tipo], SUBE[de!.nombreAtaque!]); else if (rai) efectos.impactoBronce(s.x, (de!.nombreAtaque === 'rai_siega' ? .45 : y) + pisado, s.z, dir, fuerte, COLORES.rai); else if (xiake) efectos.impactoLuna(s.x, (de!.nombreAtaque === 'xia_junco' ? .4 : y) + pisado, s.z, dir, fuerte, COLORES.xiake); else efectos.impacto(s.x, y + pisado, s.z, dir, fuerte, false);
+      if (de?.tipo === 'verdugo') fragua?.prende(s.x, y + pisado, s.z, dir, fuerte);
       if (s.fuerte || s.critico || PESADO.test(de?.nombreAtaque ?? ''))
         mundo.ambiente.impacto(s.x,s.z,!rai && !xiake /* sus trajes claros devuelven mucha luz */,de === p.yo && heroe === 'guerrero');
       ui.cifra(a.x, y + .55 + pisado, a.z, String(s.dano), mio ? 'mia' : s.critico ? 'critica' : ''); mundo.sacude((mio ? .55 : s.fuerte || s.critico ? .5 : .22) * (con ? efectos.lejos : 1), dir); sonido.suena(fuerte ? 'golpeFuerte' : 'golpe', .75, lado(a), metal ? .74 : con ? .84 : rai ? .92 : 1); if (metal) sonido.suena(fuerte ? 'parada' : 'choque', fuerte ? .42 : .34, lado(a), .62); if (mio) ui.herida(); break;
     }
     case 'bloqueo': { const a = p.buscar(s.a)!; f!.cuerpo.sacude(Math.atan2(de!.x - a.x, de!.z - a.z), .55); figura(a).cuerpo.sacude(Math.atan2(a.x - de!.x, a.z - de!.z), .35); } efectos.impacto(s.x, 1.35 + pisado, s.z, Math.random() * 6.28, false, true); mundo.sacude(.2); sonido.suena('choque', .6, lado(de!)); break;
-    case 'parada': mundo.ambiente.impacto(s.x,s.z,false,heroe === 'guerrero'); { const a = p.buscar(s.a)!; figura(a).cuerpo.sacude(Math.atan2(a.x - de!.x, a.z - de!.z), 1.2); f!.cuerpo.sacude(Math.atan2(de!.x - a.x, de!.z - a.z), .3); } efectos.impacto(s.x, 1.4 + pisado, s.z, Math.random() * 6.28, true, true); mundo.sacude(.5); sonido.suena('parada', .85); ui.cifra(de!.x, 2.1 + pisado, de!.z, 'Parada', 'parada'); break;
+    case 'parada': mundo.ambiente.impacto(s.x,s.z,false,heroe === 'guerrero'); { const a = p.buscar(s.a)!; figura(a).cuerpo.sacude(Math.atan2(a.x - de!.x, a.z - de!.z), 1.2); f!.cuerpo.sacude(Math.atan2(de!.x - a.x, de!.z - a.z), .3); } efectos.impacto(s.x, 1.4 + pisado, s.z, Math.random() * 6.28, true, true); mundo.sacude(.5); sonido.suena('parada', .85); ui.cifra(de!.x, 2.1 + pisado, de!.z, p.contra > 0 ? '¡Contraataca!' : 'Parada', 'parada'); break;
     case 'rendido': figura(de!).aviso = 0; f!.cuerpo.sacude(de!.giro + Math.PI, 1.3); efectos.impacto(de!.x, 1.3 * FICHAS[de!.tipo].escala + pisado, de!.z, de!.giro, true, true); efectos.polvo(de!.x, de!.z, 8, cotaSuelo(de!.z)); mundo.sacude(.6, de!.giro + Math.PI); sonido.suena('parada', .9, lado(de!)); sonido.suena('caida', .3, lado(de!)); break;
     case 'remate': {
       const a = p.buscar(s.a)!, fin = s.n === 2, y = (fin ? 1 : .85) * FICHAS[a.tipo].escala, dir = p.remate?.dir ?? de!.giro; figura(a).destello = 1; if (!fin) figura(a).cuerpo.sacude(dir, 1.6);
@@ -182,10 +186,10 @@ function cuenta(s: Suceso) {
     case 'cae': f!.cuerpo.sacude(de!.giro, .5); mundo.sacude(.2); if (de!.ataque?.brinco && !moja(de!.x, de!.z, 1.1)) efectos.polvo(de!.x, de!.z, 7, cotaSuelo(de!.z)); break;                // el estruendo lo pone la hoja al dar en el suelo
     case 'suelo': {
       const c = COLORES[de!.tipo], cerca = Math.max(.25, 1 - Math.hypot(s.x - p.yo.x, s.z - p.yo.z) / 14);
-      const mojado = !enCalzada() && (enCampo(s.x, s.z) ? vadea(de!) : mundo.ambiente.tajoSuelo(s.x, s.z, s.dir, s.fuerza, luzSuelo.set(c.cuerpo))); if (!deCamino() && s.fuerza > .8) mundo.losas.rompe(s.x, s.z, s.dir, s.fuerza); efectos.suelo(s.x, s.z, s.dir, s.fuerza, c, mojado, cotaSuelo(s.z));
+      const mojado = !enCalzada() && (enCampo(s.x, s.z) ? vadea(de!) : mundo.ambiente.tajoSuelo(s.x, s.z, s.dir, s.fuerza, luzSuelo.set(c.cuerpo))); if (!deCamino() && s.fuerza > .8) mundo.losas.rompe(s.x, s.z, s.dir, s.fuerza); efectos.suelo(s.x, s.z, s.dir, s.fuerza, c, mojado, cotaSuelo(s.z)); if (de!.tipo === 'verdugo') { fragua?.clava(de!, s.x, s.z, s.dir, s.fuerza); mundo.ambiente.impacto(s.x, s.z, s.fuerza > 1, false); }
       mundo.sacude(.42 * s.fuerza * cerca, s.dir); sonido.suena('caida', .5 * s.fuerza * cerca, lado(s), 1.12 - .2 * s.fuerza); if (s.fuerza < .8) sonido.suena('choque', .25 * cerca, lado(s), .7); break;
     }
-    case 'esquiva': if (de === p.yo) ui.cifra(de.x, 1.7 + pisado, de.z, 'Esquivado', 'parada'); break;
+    case 'esquiva': if (de === p.yo) ui.cifra(de.x, 1.7 + pisado, de.z, p.contra > 0 ? '¡Contraataca!' : 'Esquivado', 'parada'); break;
     case 'rueda': if(enCalzada() || !moja(de!.x,de!.z,1.1)) efectos.polvo(de!.x, de!.z, 6, cotaSuelo(de!.z)); sonido.suena('corte', .22); break;
     case 'muerte': efectos.impacto(de!.x, 1.1 + pisado, de!.z, de!.giro + Math.PI, true, false); sonido.suena('caida', .35, lado(de!)); efectos.polvo(de!.x, de!.z, 8, cotaSuelo(de!.z)); break;
     case 'furia': ui.cifra(de!.x, 2.35 * FICHAS[de!.tipo].escala + pisado, de!.z, FICHAS[de!.tipo].furia!.grito, 'critica'); efectos.polvo(de!.x, de!.z, 14, cotaSuelo(de!.z)); mundo.sacude(.45); sonido.suena('aviso', .7, lado(de!), .5); sonido.suena('caida', .35, lado(de!), .6); break;
@@ -252,7 +256,7 @@ function empieza() {
     menu.raiz.esqueletos.forEach(s => s.dispose());
     figuras.delete(p.yo.id);
   }
-  figuras.forEach(f => f.suelta()); figuras = new Map(); ui.limpia(); efectos.limpia(); especial.limpia(); acerca = 0; ui.cine(false); ui.tecnica(false); p = continua() ?? partida(); fin = 0; simulacion.reinicia(); mundo.giro = Math.PI; mundo.alto = .105; jugando = true; pausado = false; mando.limpia(); mando.activo = true; sonido.enciende(ciudad && !senda); ui.pantalla(); posicionInicial(); atrapa();
+  figuras.forEach(f => f.suelta()); figuras = new Map(); ui.limpia(); efectos.limpia(); fragua?.limpia(); especial.limpia(); acerca = 0; ui.cine(false); ui.tecnica(false); p = continua() ?? partida(); fin = 0; simulacion.reinicia(); mundo.giro = Math.PI; mundo.alto = .105; jugando = true; pausado = false; mando.limpia(); mando.activo = true; sonido.enciende(ciudad && !senda); ui.pantalla(); posicionInicial(); atrapa();
 }
 function pausa(si: boolean) { if (!jugando || fin > 0 || p.fase === 'derrota' || p.fase === 'victoria' || pausado === si) return; pausado = si; sonido.pausaAgua(si); if (si) { suelta(); preparaViajes(); ui.pantalla('pausa'); $('sigue').focus(); } else { ui.pantalla(); mando.activo = true; atrapa(); } }
 
@@ -316,6 +320,7 @@ function avanza(dt: number, orden?: Orden) {
   // con la cámara alta de la calzada los golpes del cuerpo crecen para que se lean
   efectos.lejos = THREE.MathUtils.clamp((mundo.camara.position.distanceTo(figura(p.yo).raiz.position) / 6.5) ** .42, 1, 1.9); efectos.impetu.ojo.copy(mundo.camara.position); efectos.impetu.cota = cotaSuelo(p.yo.z);
   if (golpeDe(p.yo)?.con && p.yo.ataque!.golpes[0].con && jugando && !quieto) { const m = marco(p.yo), c = taller.caminos.get(p.yo.nombreAtaque!)?.[0]; if (m && c) efectos.arde(p.yo, c, m, p.tiempo - antes, COLORES[p.yo.tipo]); }
+  if (fragua && !pausado) { for (const r of p.rivales) if (r.tipo === 'verdugo') fragua.sigue(figura(r), r, paso); fragua.paso(dt, jugando ? p.tiempo - antes : dt); }
   efectos.paso(pausado ? 0 : dt, jugando ? p.tiempo - antes : pausado ? 0 : dt, marco);
   if (!pausado) especial.paso(p, figura(p.yo), dt, jugando ? p.tiempo - antes : dt, Math.sqrt(efectos.lejos));
   const r = p.fijado !== undefined ? p.buscar(p.fijado) : undefined; mundo.sube = p.yo.y;
@@ -343,7 +348,7 @@ function avanza(dt: number, orden?: Orden) {
 }
 
 try {
-  const [, t, mapa] = await Promise.all([mundo.abre(ciudad, terreno), Taller.abre(ciudad && !senda || capital ? 'kurogane' : 'kitsune', heroe), new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}efectos/estela-acero.jpg`)]); taller = t; efectos = new Efectos(mapa); especial = new Especial(efectos); mundo.escena.add(efectos.grupo, especial.grupo); mundo.camara.layers.enable(CAPA_AIRE);
+  const [, t, mapa] = await Promise.all([mundo.abre(ciudad, terreno), Taller.abre(duelo ? 'verdugo' : ciudad && !senda || capital ? 'kurogane' : 'kitsune', heroe), new THREE.TextureLoader().loadAsync(`${import.meta.env.BASE_URL}efectos/estela-acero.jpg`)]); taller = t; efectos = new Efectos(mapa); especial = new Especial(efectos); mundo.escena.add(efectos.grupo, especial.grupo); if (duelo) { fragua = new FuegoVerdugo(efectos); fragua.muestra(); mundo.escena.add(fragua.grupo); } mundo.camara.layers.enable(CAPA_AIRE);
   const menu = figura(p.yo); especial.viste(menu); if (tecnica === 'capitana') especial.formacion.graba(taller);
   // quién juega y dónde ya se eligió en la página de inicio (../inicio)
   const lugar = lugarDe(modo); ui.viste(presenta(new URLSearchParams(location.search)), lugar); document.title = `${lugar.nombre} · The Last Warrior 2`;

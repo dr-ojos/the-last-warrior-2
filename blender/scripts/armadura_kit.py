@@ -62,6 +62,9 @@ def circulo(c, r, n=14): t = np.arange(n) / n * math.tau; return np.stack([c[0] 
 class Cuerpo:
     """malla en reposo con sus pesos; `parte` recorta por huesos"""
     def __init__(s, V, F, W, nombres, huesos): s.V, s.F, s.W, s.nombres, s.huesos = A(V), F, W, nombres, huesos; s.manda = np.argmax(W, 1)
+    def cuerpo_pesos(s, P):
+        if not hasattr(s, '_todo'): s._todo = s.parte('')
+        return s._todo.pesos(P)
     def parte(s, *prefijos, lado=None):
         vale = np.array([n.startswith(prefijos) and (lado is None or not n.endswith(('_l', '_r')) or n.endswith('_' + lado)) for n in s.nombres]); v = vale[s.manda]
         f = [x for x in s.F if all(v[i] for i in x)]; arbol = BVHTree.FromPolygons([Vector(p) for p in s.V], f); ids = np.flatnonzero(v); kd = KDTree(len(ids))
@@ -162,7 +165,7 @@ class Obra:
     def espejo(s, desde, hasta=None):
         """copia al lado izquierdo las piezas puestas desde ese número"""
         n = s.cuerpo.nombres; cambia = [n.index(x[:-2] + {'_l': '_r', '_r': '_l'}[x[-2:]]) if x.endswith(('_l', '_r')) else i for i, x in enumerate(n)]
-        for p in s.piezas[desde:hasta]: g = p['G']; s.piezas.append(dict(V=p['V'] * [-1, 1, 1], F=[f[::-1] for f in p['F']], M=list(p['M']), W=p['W'][:, cambia], G=g[:-2] + '_l' if g.endswith('_r') else g))
+        for p in s.piezas[desde:hasta]: g = p['G']; s.piezas.append(dict(V=p['V'] * [-1, 1, 1], F=[f[::-1] for f in p['F']], M=list(p['M']), W=p['W'][:, cambia], G=g[:-2] + '_l' if g.endswith('_r') else g, **({'at': {'brillo': p['at']['brillo']}} if 'brillo' in p.get('at', ()) else {})))
 
     # --- placa maciza con bisel, surcos de luz, aros y puntos
     def placa(s, c, pts, base=.004, alto=.005, bisel=.0022, redondo=.005, celda=.015, mat=PLACA, luz=(), aros=(), puntos=(), surcos=(), cajas=(), guias=(), ancho=.0034, pesos=None, dorso=False, abomba=0., relieve=None, color=NEON, onda=None):

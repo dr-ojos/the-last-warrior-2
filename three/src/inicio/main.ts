@@ -17,7 +17,7 @@ if (!quienes.some(p => p.clave === e.heroe)) e.heroe = 'guerrero';
 if (!(ESTILOS as readonly string[]).includes(e.estilo)) e.estilo = '';
 
 /** la dirección con que se juega lo elegido */
-function pide() { const u = new URLSearchParams({ modo: e.modo, heroe: e.heroe }); if (e.estilo && cambiaEstilo(e.heroe)) u.set('estilo', e.estilo); if (e.modo === 'mundo') u.set('zona', e.zona); return u; }
+function pide() { const u = new URLSearchParams({ modo: e.modo, heroe: e.heroe }); if (e.estilo && cambiaEstilo(e.heroe)) u.set('estilo', e.estilo); if (e.modo === 'mundo') u.set('zona', e.zona); if (e.modo === 'coliseo' && q.has('duelo')) u.set('duelo', q.get('duelo')!); return u; }
 let quien: Presentado, lugar: Lugar, vitrina: Escaparate | undefined, jugando = false;
 
 /** botones de elegir uno, con flechas para pasar de uno a otro */

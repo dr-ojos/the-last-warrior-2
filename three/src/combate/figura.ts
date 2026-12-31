@@ -39,6 +39,10 @@ import { deCapitana } from './capitana-golpes';
 import { deKira } from './kira-golpes';
 import { deRen } from './ren-golpes';
 import { deXiake } from './xiake-golpes';
+import { CORRE, deVerdugo } from './verdugo-golpes';
+import verdugoUrl from '../../../salida/web/verdugo.glb?url';
+import martilloUrl from '../../../salida/armas/verdugo_katana.glb?url';
+import colosoUrl from '../../../salida/personajes/coloso.glb?url';
 import { reposos } from './reposos';
 import type { Creado, Vestido } from './elenco';
 import { DATOS, esEstilo, type DatosDeEstilo } from './estilos';
@@ -47,7 +51,7 @@ import gemelaUrl from '../../../salida/armas/gemela.glb?url';
 import hachaUrl from '../../../salida/armas/hacha.glb?url';
 import lanzaUrl from '../../../salida/armas/lanza.glb?url';
 import mandobleUrl from '../../../salida/armas/mandoble.glb?url';
-import { ATAQUES, esHeroe, FICHAS, giroCorto, type Arma, type Heroe, type Luchador, type Tipo } from './reglas';
+import { ATAQUES, esHeroe, FICHAS, HEROES, giroCorto, type Arma, type Heroe, type Luchador, type Tipo } from './reglas';
 
 const TINTA = new THREE.Color('#0a0a12'), PELIGRO = new THREE.Color('#ff0f1f'), BRASA = new THREE.Color('#2a0004');
 /** Armadura: por cuánto se multiplica el color horneado (el metal es casi negro porque vive de reflejos, y aquí no los hay), filo de luz que recoge y color liso para la katana, que no lleva texturas. */
@@ -69,6 +73,11 @@ const KITSUNE: typeof ARMADURA = {
 const KUROGANE: typeof ARMADURA = {
   placa: [[1.5, 1.4, 1.3], 1, '#a09d98'], porcelana: [[2.3, 2.15, 2.1], .9, '#474c58'], mecanismo: [[2.4, 2.5, 2.9], .7, '#22242c'], cuero: [[2.3, 2.35, 2.8], .55, '#1b1d25'], tela: [[2.2, 2.25, 2.8], .4, '#1c1d25'], traje: [[2.4, 2.4, 2.9], .4, '#15161c'],
   cuerda: [[1.7, 1.7, 1.72], .4, '#cfccc4'], carmin: [[1.7, 1, 1.1], .4, '#a3161c']
+};
+/** El Verdugo: su color ya lleva pintadas la luz y la sombra del dibujo. Hierro negro, hueso y telas de sangre; el cuero y el acero con «arma_» son los del martillo. */
+const VERDUGO: typeof ARMADURA = {
+  placa: [[1.7, 1.65, 1.7], 1, '#4a4648'], mecanismo: [[1.8, 1.7, 1.7], .8, '#3a3638'], traje: [[1.9, 1.75, 1.8], .6, '#1c1a1d'], cuero: [[1.8, 1.7, 1.7], .5, '#2e2826'], porcelana: [[1.35, 1.32, 1.3], .5, '#cdbfa8'], tela: [[1.75, 1.7, 1.75], .4, '#3a3638'], cinta: [[1.6, 1.5, 1.5], .4, '#8a2420'], carmin: [[1.45, 1.15, 1.15], .45, '#7c211c'],
+  arma_acero: [[1.7, 1.5, 1.4], .9, '#4a3a34'], arma_cuero: [[1.8, 1.7, 1.7], .5, '#2b2422']
 };
 /** Rai: marfil, oro labrado («porcelana»), bronce, fondos oscuros («pintura») y telas rojas. Sin luz propia: el neón es del ronin. */
 const RAI: typeof ARMADURA = {
@@ -98,7 +107,7 @@ const KIRA: typeof ARMADURA = {
 /** Su abrigo es una lámina con grosor y forro de otro color. Si se dibujaran las dos caras de cada lado, el forro asomaría por fuera al moverse la tela. */
 const FORRADOS = /^(ren|kira)$/, ENCIMA: Partial<Record<Tipo, string[]>> = { ren: ['tela', 'cinta'], kira: ['tela', 'porcelana'] };
 /** Cuánto refleja cada material de Kurogane (acero, acero oscuro y lacas) y de Rai (marfil bruñido y oro). Los demás personajes no llevan reflejo. */
-const VIVO: Partial<Record<Tipo, Record<string, number>>> = { kurogane: { placa: 1, porcelana: .9, mecanismo: .7, cuero: .8 }, rai: { placa: .30, porcelana: .85, mecanismo: .7 }, xiake: { porcelana: .6, mecanismo: .6 }, errante: { placa: .55, mecanismo: .6, porcelana: .6, acero: .8 }, ren: { mecanismo: .6, placa: .6 }, kira: { porcelana: .6, placa: .55, acero: .8, cuero: .3 } };
+const VIVO: Partial<Record<Tipo, Record<string, number>>> = { kurogane: { placa: 1, porcelana: .9, mecanismo: .7, cuero: .8 }, verdugo: { placa: .55, mecanismo: .5, arma_acero: .4 }, rai: { placa: .30, porcelana: .85, mecanismo: .7 }, xiake: { porcelana: .6, mecanismo: .6 }, errante: { placa: .55, mecanismo: .6, porcelana: .6, acero: .8 }, ren: { mecanismo: .6, placa: .6 }, kira: { porcelana: .6, placa: .55, acero: .8, cuero: .3 } };
 /** Color de cada parte de la katana: la de los rivales y la del jefe, con el puño rojo y negro. */
 const KATANA: Record<string, [string, number]> = { acero: ['#8f9bb0', .9], filo: ['#f2f7ff', .6], laton: ['#b98a3c', .5], cordon: ['#1a1c2a', .4], piel_raya: ['#cfc4a4', .3], madera: ['#5b2c22', .4] };
 /** Un personaje del creador (docs de la skill `crear-personajes`): sus texturas ya llevan el color, así que de la tabla de cada traje solo se toma cuánto aclara, y nada donde se repintó. */
@@ -126,8 +135,9 @@ export function equipa({ estilo, arma, creado }: Vestido) {
 const KATANA_JEFE: typeof KATANA = { ...KATANA, laton: ['#c9a04a', .6], cordon: ['#8f1820', .5], piel_raya: ['#17151c', .3] };
 const KATANA_ACERO: typeof KATANA = { ...KATANA, acero: ['#7d8696', .9], laton: ['#5b616e', .7], cordon: ['#16171d', .5], piel_raya: ['#8f1820', .3] };
 /** Solo se carga el jefe del escenario en que se juega. */
-export type Jefe = 'kitsune' | 'kurogane';
-const JEFES: Record<Jefe, { url: string; tabla: typeof ARMADURA; katana: typeof KATANA }> = { kitsune: { url: kitsuneUrl, tabla: KITSUNE, katana: KATANA_JEFE }, kurogane: { url: kuroganeUrl, tabla: KUROGANE, katana: KATANA_ACERO } };
+export type Jefe = 'kitsune' | 'kurogane' | 'verdugo';
+const JEFES: Record<Jefe, { url: string; tabla: typeof ARMADURA; katana: typeof KATANA; /** quien trae su cuerpo, su arma y sus golpes */ propio?: { cuerpo: string; arma: string; crea: typeof deVerdugo; golpes: RegExp; clips: RegExp; /** por dónde corta el arma, en metros desde el puño */ filo: [number, number] } }> = { kitsune: { url: kitsuneUrl, tabla: KITSUNE, katana: KATANA_JEFE }, kurogane: { url: kuroganeUrl, tabla: KUROGANE, katana: KATANA_ACERO },
+  verdugo: { url: verdugoUrl, tabla: VERDUGO, katana: KATANA, propio: { cuerpo: colosoUrl, arma: martilloUrl, crea: deVerdugo, golpes: /^ver_/, clips: /^Ver_/, filo: [.10 + CORRE, .42 + CORRE] } } };
 const esJefe = (t: Tipo): t is Jefe => t in JEFES;
 type Traje = 'yo' | 'rival' | 'jefe';
 const trajeDe = (t: Tipo): Traje => esHeroe(t) ? 'yo' : esJefe(t) ? 'jefe' : 'rival';
@@ -140,6 +150,10 @@ const TINTE: Partial<Record<Tipo, Record<string, [number, number, number]>>> = {
 const NEON = '#1fe6d2';
 /** La luz de Kurogane es roja, como en su lámina, y al enfurecerse se pone al rojo vivo. */
 const ROJO = new THREE.Color('#e3121f'), ASCUA = new THREE.Color('#ff6a24');
+/** Los ojos y las bocas del martillo del Verdugo: fuego, naranja y nunca rojo, y casi blanco al enfurecerse. */
+const FUEGO = new THREE.Color('#ff8416'), VIVA = new THREE.Color('#ffdc7a');
+/** La llama del martillo de la lámina es una forma fija. En el combate arde de verdad (verdugo-fuego.ts), así que solo se conservan las bocas del horno. */
+function apagaLlama(arma: THREE.Object3D) { arma.traverse(o => { if (!(o instanceof THREE.Mesh) || !(o.material as THREE.Material).name.startsWith('neon')) return; const g = o.geometry as THREE.BufferGeometry, p = g.attributes.position, i = g.index!, deja: number[] = []; for (let k = 0; k < i.count; k += 3) { const v = [0, 1, 2].map(n => i.getX(k + n)); if (v.every(n => p.getY(n) > .18 && (p.getX(n) < -.012 || p.getX(n) > .16))) deja.push(...v); } g.setIndex(deja); }); }
 const tonos = (() => { const t = new THREE.DataTexture(new Uint8Array([88, 88, 88, 255, 168, 168, 168, 255, 255, 255, 255, 255]), 3, 1); t.minFilter = t.magFilter = THREE.NearestFilter; t.needsUpdate = true; return t; })();
 
 // Las piezas rígidas de la armadura suelen depender de uno o dos huesos.
@@ -219,11 +233,23 @@ function preparaPiel(piel: THREE.SkinnedMesh) {
 /** Un arma que da casi la vuelta entera solo deja estela en el último tramo, `giro` radianes: así no dibuja un anillo alrededor de quien pega. */
 function sinVuelta(c: Camino, giro: number): Camino {
   const N = c.punta.length, eje = (i: number) => c.punta[i].clone().sub(c.mano[i]).normalize(); let i0 = N - 1; for (let g = 0; i0 > 0 && g < giro; i0--) g += eje(i0).angleTo(eje(i0 - 1)); if (!i0) return c;
-  const toma = (l: THREE.Vector3[]) => Array.from({ length: N }, (_, i) => { const x = i0 + (N - 1 - i0) * i / (N - 1), k = Math.min(N - 2, Math.floor(x)); return l[k].clone().lerp(l[k + 1], x - k); });
-  return { ...c, desde: c.desde + (c.hasta - c.desde) * i0 / (N - 1), mano: toma(c.mano), punta: toma(c.punta) };
+  return empieza(c, i0);
+}
+/** La misma estela, solo de la muestra `i0` a la `i1`. */
+function empieza(c: Camino, i0: number, i1 = c.punta.length - 1): Camino {
+  const N = c.punta.length, toma = (l: THREE.Vector3[]) => Array.from({ length: N }, (_, i) => { const x = i0 + (i1 - i0) * i / (N - 1), k = Math.min(N - 2, Math.floor(x)); return l[k].clone().lerp(l[k + 1], x - k); }), t = (i: number) => c.desde + (c.hasta - c.desde) * i / (N - 1);
+  return { ...c, desde: t(i0), hasta: t(i1), mano: toma(c.mano), punta: toma(c.punta) };
+}
+/** Quita de la estela la carga y la recogida: solo pinta el tajo mientras la punta sigue su dirección, y lo acaba en punta. Entera dibujaba una «Z» en el aire y se cortaba en cuadrado. */
+function sinCarga(c: Camino, desde: number): Camino {
+  const N = c.punta.length, va = (i: number) => c.punta[Math.min(N - 1, i + 2)].clone().sub(c.punta[Math.max(0, i - 2)]), d = Math.min(N - 3, Math.ceil((desde - c.desde) / (c.hasta - c.desde) * (N - 1)) + 4), rumbo = va(d).normalize();
+  let i0 = d; for (; i0 > 0; i0--) { const v = va(i0 - 1), largo = v.length(); if (v.dot(rumbo) < largo * .35) break; rumbo.addScaledVector(v.normalize(), .35).normalize(); }
+  let i1 = d; const golpe = va(d).normalize(); for (rumbo.copy(golpe); i1 < N - 1; i1++) { const v = va(i1 + 1), largo = v.length(); if (v.dot(rumbo) < largo * .35 || v.dot(golpe) < -largo * .1) break; rumbo.addScaledVector(v.normalize(), .35).normalize(); }
+  const e = empieza(c, i0, Math.max(i1, d + 2)); e.mano.forEach((m, i) => { const t = i / (N - 1), w = THREE.MathUtils.smoothstep(t, -.05, .4) * (1 - THREE.MathUtils.smoothstep(t, .78, 1.04)); m.lerp(e.punta[i], 1 - w); });
+  return e;
 }
 
-/** golpes que solo existen para uno de los héroes */ const GOLPES_PROPIOS = /^(rai|xia|err|ren|kir|cap|esp|lan|hac|dob|man|mar)_/;
+/** golpes que solo existen para uno de los héroes */ const GOLPES_PROPIOS = /^(rai|xia|err|ren|kir|cap|esp|lan|hac|dob|man|mar|ver)_/;
 
 export class Taller {
   // El encuadre y el cono se miden en reposo una vez por traje.
@@ -232,8 +258,9 @@ export class Taller {
   readonly caminos = new Map<string, Camino[]>(); readonly clips = new Map<string, THREE.AnimationClip>();
   private cuerpo: THREE.Group; private katana: THREE.Object3D; private ronin: THREE.Group; private shinobi: THREE.Group; private deJefe: THREE.Group; /** el jefe de este escenario */ readonly jefe: Jefe; private neon: THREE.Object3D; /** cómo cuelga la tela de cada traje */ readonly patrones: Partial<Record<Traje, Patron>>; private agarre: THREE.Matrix4; readonly movimientos: Movimientos; /** los de quien juega, si lleva escudo */ private movimientosYo?: Movimientos; readonly giros?: Giros; readonly escudo?: THREE.Object3D; readonly heroe: Heroe;
   /** Quien juega con otro cuerpo (Kira) lo trae aquí, con sus animaciones; los demás usan el del guerrero. */ private suyo: { cuerpo: THREE.Object3D; clips: Map<string, THREE.AnimationClip>; agarre: THREE.Matrix4; izquierda: THREE.Matrix4 };
+  /** Un jefe con cuerpo y golpes propios (el Verdugo). */ private deEl?: { cuerpo: THREE.Object3D; clips: Map<string, THREE.AnimationClip>; agarre: THREE.Matrix4; arma: THREE.Object3D; movimientos: Movimientos; asta: AstaMontada };
   /** la izquierda respecto a la derecha, para quien empuña a dos manos */ readonly dosManos?: THREE.Matrix4; /** un arma larga: por dónde resbala la izquierda */ readonly asta?: AstaMontada; /** lleva otra hoja igual en la izquierda */ readonly pareja: boolean; /** coletas y bufandas que cuelgan sueltas */ readonly coletas?: Coletas;
-  private constructor(cuerpo: THREE.Group, clips: THREE.AnimationClip[], katana: THREE.Object3D, ronin: THREE.Group, neon: THREE.Object3D, shinobi: THREE.Group, deJefe: THREE.Group, jefe: Jefe, heroe: Heroe, otro?: { cuerpo: THREE.Object3D; clips: THREE.AnimationClip[] }, /** sin rivales no hacen falta las estelas */ mide = true) {
+  private constructor(cuerpo: THREE.Group, clips: THREE.AnimationClip[], katana: THREE.Object3D, ronin: THREE.Group, neon: THREE.Object3D, shinobi: THREE.Group, deJefe: THREE.Group, jefe: Jefe, heroe: Heroe, otro?: { cuerpo: THREE.Object3D; clips: THREE.AnimationClip[] }, /** sin rivales no hacen falta las estelas */ mide = true, elJefe?: { cuerpo: THREE.Object3D; clips: THREE.AnimationClip[]; arma: THREE.Object3D }) {
     this.heroe = heroe; this.pareja = heroe === 'ren' || PROPIO[heroe].mano?.manos === 'pareja'; this.cuerpo = cuerpo; this.katana = katana; this.ronin = ronin; this.neon = neon; this.shinobi = shinobi; this.deJefe = deJefe; this.jefe = jefe; clips.forEach(c => this.clips.set(c.name, c));
     const base = otro?.cuerpo ?? cuerpo, comunes = otro?.clips ?? clips; let suyos: THREE.AnimationClip[] | undefined;
     if (heroe === 'rai') { const rai = deRai(cuerpo, clips); suyos = rai.clips; this.giros = rai.giros; this.escudo = sueltaEscudo(ronin); } else if (heroe !== 'guerrero') { const h = PROPIO[heroe].crea!(base, comunes); suyos = h.clips; this.asta = h.asta; }
@@ -245,11 +272,12 @@ export class Taller {
     this.agarre = this.empuna(cuerpo, this.clips.get('Sword_Idle')!, 'r'); const mios = new Map((suyos ?? clips).map(c => [c.name, c]));
     this.suyo = { cuerpo: base, clips: mios, agarre: otro ? this.empuna(base, mios.get('Sword_Idle')!, 'r') : this.agarre, izquierda: this.pareja || heroe === 'errante' ? this.empuna(base, mios.get('Sword_Idle')!, 'l') : this.agarre };
     if (heroe === 'errante') this.dosManos = this.agarre.clone().multiply(new THREE.Matrix4().makeTranslation(0, -.086, 0)).multiply(this.suyo.izquierda.clone().invert());
+    if (elJefe) { const { crea, clips: SUYOS } = JEFES[jefe].propio!, { clips: suyosDeEl, asta } = crea(elJefe.cuerpo, elJefe.clips), mapa = new Map(suyosDeEl.map(c => [c.name, c])); apagaLlama(elJefe.arma); this.deEl = { cuerpo: elJefe.cuerpo, clips: mapa, agarre: this.empuna(elJefe.cuerpo, elJefe.clips.find(c => c.name === 'Sword_Idle')!, 'r'), arma: elJefe.arma, movimientos: new Movimientos(clone(elJefe.cuerpo), suyosDeEl), asta }; for (const c of suyosDeEl) if (SUYOS.test(c.name)) this.clips.set(c.name, c); }
     if (mide) this.mide(); this.movimientos = new Movimientos(clone(cuerpo), clips);
   }
   static async abre(jefe: Jefe = 'kitsune', heroe: Heroe = 'guerrero') {
-    const c = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), suyo = PROPIO[heroe].cuerpo, [g, k, r, n, s, z, o] = await Promise.all([guerreroUrl, katanaUrl, PROPIO[heroe].url, PROPIO[heroe].espada || katanaUrl, shinobiUrl, JEFES[jefe].url, ...suyo ? [suyo] : []].map(u => c.loadAsync(u)));
-    return new Taller(g.scene, [...g.animations, ...marciales(g.scene, g.animations), ...reposos(g.scene, g.animations)], k.scene, r.scene, PROPIO[heroe].espada ? n.scene : new THREE.Group(), s.scene, z.scene, jefe, heroe, o && { cuerpo: o.scene, clips: [...o.animations, ...marciales(o.scene, o.animations)] });
+    const c = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder), suyo = PROPIO[heroe].cuerpo, el = JEFES[jefe].propio, [g, k, r, n, s, z, ...mas] = await Promise.all([guerreroUrl, katanaUrl, PROPIO[heroe].url, PROPIO[heroe].espada || katanaUrl, shinobiUrl, JEFES[jefe].url, ...el ? [el.cuerpo, el.arma] : [], ...suyo ? [suyo] : []].map(u => c.loadAsync(u))), [b, a] = el ? mas : [], o = mas[el ? 2 : 0];
+    return new Taller(g.scene, [...g.animations, ...marciales(g.scene, g.animations), ...reposos(g.scene, g.animations)], k.scene, r.scene, PROPIO[heroe].espada ? n.scene : new THREE.Group(), s.scene, z.scene, jefe, heroe, o && { cuerpo: o.scene, clips: [...o.animations, ...marciales(o.scene, o.animations)] }, true, b && { cuerpo: b.scene, clips: b.animations, arma: a.scene });
   }
   /** Solo quien juega, para la página de inicio: ni rivales, ni jefe, ni estelas. */
   static async escaparate(heroe: Heroe) {
@@ -267,18 +295,18 @@ export class Taller {
     m.stopAllAction(); m.uncacheRoot(cuerpo); return agarre;
   }
   private mide() {
-    const comun = clone(this.cuerpo), mComun = new THREE.AnimationMixer(comun), otro = this.suyo.cuerpo === this.cuerpo ? comun : clone(this.suyo.cuerpo), mOtro = otro === comun ? mComun : new THREE.AnimationMixer(otro), w = new THREE.Matrix4();
+    const comun = clone(this.cuerpo), mComun = new THREE.AnimationMixer(comun), otro = this.suyo.cuerpo === this.cuerpo ? comun : clone(this.suyo.cuerpo), mOtro = otro === comun ? mComun : new THREE.AnimationMixer(otro), w = new THREE.Matrix4(), el = this.deEl, suyoDeEl = JEFES[this.jefe].propio, deEl = el && clone(el.cuerpo), mDeEl = deEl && new THREE.AnimationMixer(deEl);
     for (const [nombre, a] of Object.entries(ATAQUES)) {
-      if (!this.clips.has(a.clip) || GOLPES_PROPIOS.test(nombre) && !PROPIO[this.heroe].golpes?.test(nombre)) continue;      // los golpes de cada héroe solo se miden si es quien juega
-      const mio = PROPIO[this.heroe].golpes?.test(nombre) ?? false, f = mio ? otro : comun, m = mio ? mOtro : mComun, mano = f.getObjectByName('hand_r')!, izquierda = f.getObjectByName('hand_l')!, agarre = mio ? this.suyo.agarre : this.agarre;
-      const punta = mio ? PROPIO[this.heroe].punta : .85, nace = mio && PROPIO[this.heroe].mano?.filo[0] || .15 * Math.min(1, punta / .85);
-      m.stopAllAction(); m.clipAction((mio ? this.suyo.clips : this.clips).get(a.clip)!).reset().play();
+      const esDeEl = !!el && suyoDeEl!.golpes.test(nombre); if (!this.clips.has(a.clip) || !esDeEl && GOLPES_PROPIOS.test(nombre) && !PROPIO[this.heroe].golpes?.test(nombre)) continue;      // los golpes de cada héroe solo se miden si es quien juega
+      const mio = PROPIO[this.heroe].golpes?.test(nombre) ?? false, f = esDeEl ? deEl! : mio ? otro : comun, m = esDeEl ? mDeEl! : mio ? mOtro : mComun, mano = f.getObjectByName('hand_r')!, izquierda = f.getObjectByName('hand_l')!, agarre = esDeEl ? el.agarre : mio ? this.suyo.agarre : this.agarre;
+      const punta = esDeEl ? suyoDeEl!.filo[1] : mio ? PROPIO[this.heroe].punta : .85, nace = esDeEl ? suyoDeEl!.filo[0] : mio && PROPIO[this.heroe].mano?.filo[0] || .15 * Math.min(1, punta / .85);
+      m.stopAllAction(); m.clipAction((esDeEl ? el.clips : mio ? this.suyo.clips : this.clips).get(a.clip)!).reset().play();
       this.caminos.set(nombre, a.golpes.map(g => {
         if (g.con) return { ...this.traza(f, m, g.desde, g.hasta, g.con, a.avance?.[2], g.recto), principal: true, seco: g.con === 'escudo' || mio && this.heroe !== 'rai' };
         const hoja = (h: THREE.Object3D, agarre: THREE.Matrix4) => {
           const c: Camino = { desde: Math.max(0, g.desde - .09), hasta: g.hasta + .04, mano: [], punta: [] };
           for (let i = 0; i < 56; i++) { m.setTime(c.desde + (c.hasta - c.desde) * i / 55); f.updateMatrixWorld(true); w.multiplyMatrices(h.matrixWorld, agarre); c.mano.push(new THREE.Vector3(0, nace, 0).applyMatrix4(w)); c.punta.push(new THREE.Vector3(0, punta, .01).applyMatrix4(w)); }
-          return mio && PROPIO[this.heroe].mano ? sinVuelta(c, this.pareja ? 2 : 2.7) : c;
+          return esDeEl ? sinVuelta(sinCarga(c, g.desde - .04), 2.4) : mio && PROPIO[this.heroe].mano ? sinVuelta(c, this.pareja ? 2 : 2.7) : mio && HEROES[this.heroe].replica ? sinCarga(c, g.desde) : c;
         };
         if (!g.hoja) return hoja(mano, agarre); const c = hoja(izquierda, this.suyo.izquierda); if (g.hoja === 'dos') c.otra = hoja(mano, agarre); return c;
       }));
@@ -353,27 +381,30 @@ export class Taller {
       a.parent!.add(c);
     }
   }
-  crea(tipo: Tipo) { const yo = esHeroe(tipo); return new Figura(this, tipo, clone(yo ? this.ronin : esJefe(tipo) ? this.deJefe : this.shinobi) as THREE.Group, tipo === 'rai' ? new THREE.Group() /* su espada va en el traje */ : (yo ? this.neon : this.katana).clone(true), yo ? this.suyo.agarre : this.agarre, yo && this.pareja ? this.suyo.izquierda : undefined); }
-  mueve(tipo: Tipo) { return esHeroe(tipo) && this.movimientosYo || this.movimientos; }
+  crea(tipo: Tipo) { const yo = esHeroe(tipo); return new Figura(this, tipo, clone(yo ? this.ronin : esJefe(tipo) ? this.deJefe : this.shinobi) as THREE.Group, tipo === 'rai' ? new THREE.Group() /* su espada va en el traje */ : (yo ? this.neon : tipo === this.jefe && this.deEl?.arma || this.katana).clone(true), yo ? this.suyo.agarre : tipo === this.jefe && this.deEl?.agarre || this.agarre, yo && this.pareja ? this.suyo.izquierda : undefined); }
+  mueve(tipo: Tipo) { return esHeroe(tipo) && this.movimientosYo || tipo === this.jefe && this.deEl?.movimientos || this.movimientos; }
+  /** por dónde resbala la izquierda de un jefe de arma larga */ astaDe(tipo: Tipo) { return tipo === this.jefe ? this.deEl?.asta : undefined; }
 }
 
 export class Figura {
   readonly raiz = new RaizDeFigura(); readonly espada = new THREE.Group(); /** la hoja de la izquierda, en quien lleva dos */ otra?: THREE.Group; readonly tipo: Tipo; readonly cabeza: THREE.Object3D; readonly pecho: THREE.Object3D;
   destello = 0; aviso = 0; /** golpe rojo: enciende el filo y el contorno */ private rojo = 0; private engorda = { value: 1 }; private lineas: THREE.MeshBasicMaterial[] = []; private acero: THREE.Color[] = []; private giro?: number; readonly cuerpo: Cuerpo; /** aparta la hoja del sombrero, si lo lleva */ readonly ala?: Ala; /** la tela del faldón, si lo lleva */ readonly falda?: Falda; /** coleta, lazo y bufanda */ readonly colas?: Colas; /** el escudo de Rai */ readonly escudo?: Escudo; private malla: THREE.Group;
+  /** metros que la mano del Verdugo ha corrido por el mango */ corrida = 0;
   /** Al pelear con puños y pies la katana se empuña del revés, con la hoja pegada al antebrazo. `enves`, de 0 a 1. */ private enves = 0; private agarre: THREE.Matrix4; private vuelta = new THREE.Quaternion(); private giroEspada = new THREE.Matrix4(); private base = new THREE.Matrix4();
   private readonly giroAgarre = new THREE.Quaternion();
   private readonly luzFilo = new THREE.Color();
-  private trajes: THREE.MeshToonMaterial[] = []; /** los trazos de la máscara del jefe, que se encienden cuando se enfurece */ private marcas?: THREE.MeshToonMaterial; /** las líneas de luz de Kurogane */ private circuitos?: THREE.MeshBasicMaterial; private furia = 0; private filo: THREE.MeshToonMaterial[] = []; private todos: THREE.Material[] = [];
+  private trajes: THREE.MeshToonMaterial[] = []; /** los trazos de la máscara del jefe, que se encienden cuando se enfurece */ private marcas?: THREE.MeshToonMaterial; /** las líneas de luz de Kurogane */ private circuitos: THREE.MeshBasicMaterial[] = []; private furia = 0; private filo: THREE.MeshToonMaterial[] = []; private todos: THREE.Material[] = [];
   constructor(taller: Taller, tipo: Tipo, cuerpo: THREE.Group, katana: THREE.Object3D, agarre: THREE.Matrix4, /** dónde empuña la izquierda su propia hoja */ izquierda?: THREE.Matrix4) {
     this.tipo = tipo; this.malla = cuerpo; this.agarre = agarre; const linea = contorno(.0034, this.engorda), fina = contorno(.0022, this.engorda), tinte = TINTE[tipo] ?? {}, mallas: THREE.Mesh[] = [];
     cuerpo.traverse(o => { if (o instanceof THREE.SkinnedMesh) mallas.push(o); }); const sueltas: THREE.Mesh[] = [], correas: THREE.Mesh[] = []; cuerpo.traverse(o => { if (o instanceof THREE.Mesh && !(o instanceof THREE.SkinnedMesh)) correas.push(o); });
     const traje = trajeDe(tipo), cono = taller.sombreros[traje];
     const yo = esHeroe(tipo), vivo = VIVO[tipo], patron = taller.patrones[traje], TABLA = tablaDe(tipo), pieza = (o: THREE.Mesh) => {
       const de = o.material as THREE.MeshStandardMaterial, luz = de.name.startsWith('neon'), [k, borde, liso] = TABLA[de.name] ?? TABLA.placa, c = tinte[de.name] ?? [1, 1, 1];
-      const m = luz ? new THREE.MeshBasicMaterial({ color: tipo === 'kurogane' ? ROJO : yo && PROPIO[tipo].luz || NEON, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -60 /* por delante de la tinta de los surcos */ }) : dibujado(de.map ? new THREE.Color(k[0] * c[0], k[1] * c[1], k[2] * c[2]) : liso, { map: de.map, normalMap: de.normalMap, side: FORRADOS.test(tipo) && (de.name === 'tela' || de.name === 'carmin') ? THREE.FrontSide : de.side }, borde, vivo?.[de.name] ?? 0);
+      const m = luz ? new THREE.MeshBasicMaterial({ color: tipo === 'kurogane' ? ROJO : tipo === 'verdugo' ? FUEGO : yo && PROPIO[tipo].luz || NEON, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -60 /* por delante de la tinta de los surcos */ }) : dibujado(de.map ? new THREE.Color(k[0] * c[0], k[1] * c[1], k[2] * c[2]) : liso, { map: de.map, normalMap: de.normalMap, side: FORRADOS.test(tipo) && (de.name === 'tela' || de.name === 'carmin') ? THREE.FrontSide : de.side }, borde, vivo?.[de.name] ?? 0);
       if (vivo) for (const t of [de.map, de.normalMap]) if (t) t.anisotropy = 8;      // el cepillado y los remaches aguantan de lado
       const pintura = de.name === 'pintura' && tipo !== 'rai'; if (pintura) { m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -40; this.marcas = m as THREE.MeshToonMaterial; }      // trazos sobre la máscara: sin tinta propia
-      if (luz && tipo === 'kurogane') this.circuitos = m as THREE.MeshBasicMaterial;
+      if (luz && (tipo === 'kurogane' || tipo === 'verdugo')) this.circuitos.push(m as THREE.MeshBasicMaterial);
+      if (de.name === 'arma_acero') { this.filo.push(m as THREE.MeshToonMaterial); this.acero.push((m as THREE.MeshToonMaterial).color.clone()); }
       m.name = de.name; o.material = m; o.castShadow = !luz && !pintura; o.receiveShadow = !luz; this.todos.push(m); if (m instanceof THREE.MeshToonMaterial) this.trajes.push(m); return !luz;
     };
     if (patron) { this.falda = new Falda(patron, (mallas[0] as THREE.SkinnedMesh).skeleton); for (const o of mallas as THREE.SkinnedMesh[]) o.skeleton = this.falda.esqueleto; }
@@ -395,11 +426,11 @@ export class Figura {
     }
     const COLOR = esJefe(tipo) ? JEFES[tipo].katana : KATANA, piezas: THREE.Mesh[] = [];
     const otra = izquierda && katana.clone(true); for (const k of [katana, otra]) k?.traverse(o => { if (o instanceof THREE.Mesh) piezas.push(o); });
-    for (const o of piezas) { if (yo) { pieza(o); continue; } const n = (o.material as THREE.Material).name, m = dibujado(COLOR[n]?.[0] ?? '#888', {}, COLOR[n]?.[1] ?? .5); o.material = m; o.castShadow = true; if (n === 'filo' || n === 'acero') { this.filo.push(m); this.acero.push(m.color.clone()); } this.todos.push(m); }
+    for (const o of piezas) { if (yo || tipo === 'verdugo') { pieza(o); continue; } const n = (o.material as THREE.Material).name, m = dibujado(COLOR[n]?.[0] ?? '#888', {}, COLOR[n]?.[1] ?? .5); o.material = m; o.castShadow = true; if (n === 'filo' || n === 'acero') { this.filo.push(m); this.acero.push(m.color.clone()); } this.todos.push(m); }
     taller.entinta(piezas, fina);
     this.todos.push(linea, fina); this.lineas.push(linea, fina); this.espada.add(katana); this.espada.matrixAutoUpdate = false; this.espada.matrix.copy(agarre); cuerpo.getObjectByName('hand_r')!.add(this.espada);
     if (otra) { const g = this.otra = new THREE.Group(); g.add(otra); g.matrixAutoUpdate = false; g.matrix.copy(izquierda!); cuerpo.getObjectByName('hand_l')!.add(g); }
-    this.cabeza = cuerpo.getObjectByName('head')!; this.pecho = cuerpo.getObjectByName('spine_03')!; this.raiz.add(cuerpo); this.raiz.scale.setScalar(FICHAS[tipo].escala); this.cuerpo = new Cuerpo(taller.mueve(tipo), this.raiz, cuerpo, tipo); if (yo) { this.cuerpo.dosManos = taller.dosManos; this.cuerpo.asta = taller.asta; }
+    this.cabeza = cuerpo.getObjectByName('head')!; this.pecho = cuerpo.getObjectByName('spine_03')!; this.raiz.add(cuerpo); this.raiz.scale.setScalar(FICHAS[tipo].escala); this.cuerpo = new Cuerpo(taller.mueve(tipo), this.raiz, cuerpo, tipo); if (yo) { this.cuerpo.dosManos = taller.dosManos; this.cuerpo.asta = taller.asta; } else this.cuerpo.asta = taller.astaDe(tipo);
     // la hoja sale por el lado del meñique y vuelve hacia el codo, algo separada del brazo
     const mano = cuerpo.getObjectByName('hand_r')!, codo = cuerpo.getObjectByName('lowerarm_r')!, piel = mallas[0] as THREE.SkinnedMesh, inversa = (n: string) => piel.skeleton.boneInverses[piel.skeleton.bones.findIndex(h => h.name === n)], brazo = new THREE.Vector3().setFromMatrixPosition(inversa(codo.name).clone().invert()).applyMatrix4(inversa(mano.name)).normalize();
     const alReves = agarre.clone().invert(); brazo.transformDirection(alReves); const meta = new THREE.Vector3(0, -.62, 0).add(brazo).normalize(); this.vuelta.setFromRotationMatrix(new THREE.Matrix4().makeRotationX(Math.PI)); this.vuelta.premultiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, -1, 0), meta));
@@ -411,11 +442,12 @@ export class Figura {
     const t = quieto && this.destello > 0 ? .045 : 0; this.malla.position.set((Math.random() - .5) * t, 0, (Math.random() - .5) * t);
     this.cuerpo.paso(l, dt, FICHAS[this.tipo].escala, mira);
     this.escudo?.paso(l.clip, l.serie, l.tClip, dt, this.cuerpo.tReposo); const marcial = DEL_REVES.has(l.clip) ? 1 : 0; if (this.enves !== marcial) { this.enves += (marcial - this.enves) * (1 - Math.exp(-(marcial ? 26 : 13) * dt)); if (Math.abs(marcial - this.enves) < .003) this.enves = marcial; this.base.copy(this.agarre).multiply(this.giroEspada.makeRotationFromQuaternion(this.giroAgarre.identity().slerp(this.vuelta, this.enves))); this.ala?.empuna(this.base); this.espada.matrix.copy(this.base); this.espada.matrixWorldNeedsUpdate = true; }
+    if (this.tipo === 'verdugo') { const meta = l.estado === 'ataque' && l.clip !== 'Ver_Rugido' || l.estado === 'guardia' ? CORRE : 0; if (Math.abs(meta - this.corrida) > 1e-4) { this.corrida += (meta - this.corrida) * (1 - Math.exp(-(meta ? 11 : 6) * dt)); this.espada.matrix.copy(this.agarre).multiply(this.giroEspada.makeTranslation(0, this.corrida, 0)); this.espada.matrixWorldNeedsUpdate = true; } }
     this.ala?.paso(dt); this.falda?.paso(dt, this.giro, l.suelo); this.colas?.paso(dt, l.suelo);
     this.destello = Math.max(0, this.destello - dt * 7); this.aviso = Math.max(0, this.aviso - dt * 1.8); for (const m of this.trajes) m.emissive.setRGB(1, .55, .38).multiplyScalar(this.destello * this.destello * (esHeroe(this.tipo) ? .09 : .2)); const a = l.estado === 'ataque' ? l.ataque : undefined, arde = a?.rojo && l.tClip < a.golpes[0].hasta ? 1 : 0; this.rojo += (arde - this.rojo) * (1 - Math.exp(-(arde ? 16 : 9) * dt)); if (this.rojo < .004) this.rojo = 0;
-    if (this.marcas || this.circuitos) this.furia += ((l.furia && l.estado !== 'muerto' ? 1 : 0) - this.furia) * (1 - Math.exp(-3 * dt));
+    if (this.marcas || this.circuitos.length) this.furia += ((l.furia && l.estado !== 'muerto' ? 1 : 0) - this.furia) * (1 - Math.exp(-3 * dt));
     if (this.marcas) this.marcas.emissive.r += this.furia * (1.1 + .25 * Math.sin(l.t * 5));
-    if (this.circuitos) this.circuitos.color.copy(ROJO).lerp(ASCUA, this.furia * (.82 + .18 * Math.sin(l.t * 5))).multiplyScalar(l.estado === 'muerto' ? Math.max(.12, 1 - l.t * .9) : 1);
+    for (const m of this.circuitos) m.color.copy(this.tipo === 'verdugo' ? FUEGO : ROJO).lerp(this.tipo === 'verdugo' ? VIVA : ASCUA, this.furia * (.82 + .18 * Math.sin(l.t * 5))).multiplyScalar(l.estado === 'muerto' ? Math.max(.12, 1 - l.t * .9) : 1);
     for (const m of this.filo) m.emissive.setRGB(1, .22, .06).multiplyScalar(this.aviso * 1.6 * (1 - this.rojo)).add(this.luzFilo.setRGB(1.5, 0, .015).multiplyScalar(this.rojo));
     this.filo.forEach((m, i) => m.color.copy(this.acero[i]).lerp(BRASA, this.rojo));
     const late = this.rojo * (.86 + .14 * Math.sin(l.t * 26)); this.engorda.value = 1 + this.rojo * 1.5; for (const m of this.lineas) m.color.copy(TINTA).lerp(PELIGRO, late);

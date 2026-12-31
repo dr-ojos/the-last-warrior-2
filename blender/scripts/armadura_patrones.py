@@ -5,7 +5,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from armadura_kit import *
 
 RAIZ = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..'))
-p = argparse.ArgumentParser(prog='armadura'); p.add_argument('nombre'); p.add_argument('--cuerpo', default='guerrero'); p.add_argument('--diseno', default='ronin', choices=('ronin', 'shinobi', 'kitsune', 'kurogane', 'rai', 'xiake', 'errante', 'ren', 'kira')); p.add_argument('--color', default='1fe9d8')
+p = argparse.ArgumentParser(prog='armadura'); p.add_argument('nombre'); p.add_argument('--cuerpo', default='guerrero'); p.add_argument('--diseno', default='ronin', choices=('ronin', 'shinobi', 'kitsune', 'kurogane', 'rai', 'xiake', 'errante', 'ren', 'kira', 'derkinig', 'verdugo')); p.add_argument('--color', default='1fe9d8')
 p.add_argument('--textura', type=int, default=4096); p.add_argument('--sin-hornear', action='store_true'); p.add_argument('--rico', action='store_true', help='con --sin-hornear: guarda la prueba con los materiales de verdad, para verla en Cycles'); p.add_argument('--manto', action='store_true', help='láminas rotas que cuelgan por la espalda'); p.add_argument('--salida', default=os.path.join(RAIZ, 'salida'))
 a = p.parse_args(sys.argv[sys.argv.index('--') + 1:]); reloj = time.time(); azar = np.random.default_rng(7)
 if a.nombre == a.cuerpo or a.nombre in ('guerrero', 'guerrera'): raise SystemExit('Ese nombre pisaría un cuerpo base. Elige otro.')
@@ -24,7 +24,9 @@ FRENTE, FUERA, ARRIBA = A([0, -1, 0]), A([-1, 0, 0]), A([0, 0, 1])
 
 # Las alturas de este archivo son las del guerrero. zc las lleva a las articulaciones de cada cuerpo, y zi al revés
 REF = dict(foot_r=.07559, calf_r=.52949, pelvis=1.00033, spine_01=1.08855, spine_03=1.21544, clavicle_r=1.49514, neck_01=1.57208, head=1.67258)
-alturas = A([(0, 0)] + [(z, H[n][2]) for n, z in REF.items()] + [(1.83003, C.V[:, 2].max())]); zc = lambda z: np.interp(z, alturas[:, 0], alturas[:, 1]); zi = lambda z: np.interp(z, alturas[:, 1], alturas[:, 0])
+alturas = A([(0, 0)] + [(z, H[n][2]) for n, z in REF.items()] + [(1.83003, C.V[:, 2].max())])
+if 'rostro' in rig: r_ = A(list(rig['rostro'])).reshape(-1, 2); alturas = np.concatenate([alturas[(alturas[:, 0] < r_[0, 0]) | (alturas[:, 0] > r_[-1, 0])], r_]); alturas = alturas[np.argsort(alturas[:, 0])]      # cuerpo a medida de una lámina (medidas.py)
+zc = lambda z: np.interp(z, alturas[:, 0], alturas[:, 1]); zi = lambda z: np.interp(z, alturas[:, 1], alturas[:, 0])
 kh, kc = abs(H['upperarm_r'][0]) / .21688, abs(H['thigh_r'][0]) / .11225                    # ancho de hombros y de cadera frente a los del guerrero
 kb = float(np.linalg.norm(H['lowerarm_r'] - H['upperarm_r'])) / .27270; kt = H['foot_r'][2] / .07559
 eje_v = lambda z0, z1, y: [(z, (0, y(z), float(zc(z)))) for z in np.linspace(z0, z1, 12)]

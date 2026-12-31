@@ -164,9 +164,10 @@ def hortensia(a, r):
 arbusto('hortensia', 'hoja', hortensia)
 def susuki(a, r):
     briznas(a, 9, 1.35, .62, 1.05, (.60, .52, .30))
-    for k in range(8 if not a.ligero else 4): g = k * ORO; d = .18 + .10 * r.random(); a.ramillete((math.sin(g) * d, .55, math.cos(g) * d), g, 1.18, 1.25 + .4 * r.random(), .34, .9, 0, 1.0 + .3 * r.random(), 'glicina', (1.25, 1.02, .74))
+    for k in range(11 if not a.ligero else 5): g = k * ORO; d = .16 + .12 * r.random(); a.ramillete((math.sin(g) * d, .60, math.cos(g) * d), g, 1.24 + .16 * r.random(), 1.0 + .45 * r.random(), .17 if not a.ligero else .22, 1.15, 0, .80 + .2 * r.random(), 'glicina', (.74, 1.0, .42))      # la lámina de glicina, llevada a crema
 arbusto('susuki', 'sauce', susuki)
 arbusto('zarza', 'haya', lambda a, r: (a.nube((0, .55, 0), (.95, .66, .85), 15, .86, color=(.40, .44, .40)), a.nube((-.7, .32, .3), (.5, .4, .5), 7, .66, color=(.44, .48, .40))))
+arbusto('brezo', 'hoja', lambda a, r: (a.nube((0, .20, 0), (.66, .26, .60), 11, .50, color=(.30, .40, .28)), a.nube((0, .30, 0), (.66, .30, .60), 13, .36, color=(.58, .36, .78), hoja='flor', tonos=(.75, 1.25)), a.nube((.52, .18, -.22), (.34, .20, .34), 6, .32, color=(.80, .46, .74), hoja='flor')))      # mata baja de espigas menudas
 def corro(nombre, color, alto, n, talla):                             # flores altas sobre su mata
     def f(a, r):
         briznas(a, 6, alto * .95, alto * .55, 1.0, (.34, .46, .26), 'sauce')

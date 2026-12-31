@@ -66,6 +66,17 @@ def guijarros(c, alt, n, semilla, chico, grande, claro=.56, vivo=.16, mancha=Non
 
 LUZ_COPA = (lambda s: np.stack([.74 + .42 * s, .80 + .34 * s, .92 + .10 * s], -1))(suave(.95, .10, np.broadcast_to((np.arange(256)[:, None] + .5) / 256, (256, 256)) + (niebla(5, 301, 3)[::2, ::2] - .5) * .5))   # tres cuartos de luz arriba, sombra fría abajo
 # --- ramilletes: láminas de 256 px con el tallo abajo, en el centro
+def hojitas(c, alt, n, semilla, largo, ancho, tonos, alza=.5, sombra=.74, racimo=1, donde=None):
+    """hojas sueltas, tréboles o ramitas con su sombra; `racimo` las junta en abanico y `donde` dice en qué manchas caen"""
+    r = np.random.default_rng(semilla); tonos = np.array(tonos)
+    for q in range(n):
+        x, y, g0, v = r.random() * T, r.random() * T, r.random() * 6.283, r.random(); tono = tonos[int(r.integers(len(tonos)))] * (.82 + .36 * v)
+        if donde is not None and r.random() > donde[int(y) % T, int(x) % T]: continue
+        for j in range(racimo):
+            g = g0 + j * 6.283 / max(1, racimo) + r.normal() * .15; l, w = r.uniform(*largo), r.uniform(*ancho); d = l * 1.05 if racimo > 1 else 0; u, z = x + math.cos(g) * d, y + math.sin(g) * d; m_ = int(max(l, w) + 5); ii, jj = np.arange(int(u) - m_, int(u) + m_), np.arange(int(z) - m_, int(z) + m_); dx, dy = np.meshgrid(ii - u, jj - z); a, b = dx * math.cos(g) + dy * math.sin(g), dy * math.cos(g) - dx * math.sin(g); jm, im = np.meshgrid(jj % T, ii % T, indexing='ij')
+            f = lambda a, b: 1 - (a / l) ** 2 - (b / w) ** 2; m, s = f(a, b) > 0, f(a - 1.6, b - 2.2) > 0; c[jm[s], im[s]] *= sombra; luz = np.where(b < 0, 1.10, .92) * np.where(np.abs(b) < .7, .90, 1) * (1 + .10 * np.clip(a / l, -1, 1)); c[jm[m], im[m]] = (luz[..., None] * tono)[m]; alt[jm[m], im[m]] = alza + .15 * v
+
+
 def ramo(tipo, semilla):
     K = 2; L = 256 * K; r = np.random.default_rng(semilla); c = np.zeros((L, L, 4)); prof = np.zeros((L, L))
     def hoja(x, y, g, l, w, col, forma='hoja', p=1.0):
@@ -130,7 +141,18 @@ def hojas(tipo):
 
 def suelo(nombre):
     f, g, m = niebla(5, 101, 5), niebla(40, 102, 3), niebla(3, 107, 4); ao = 1 + 0 * U; rug = .92 + 0 * U; k = lambda c, *t: np.stack([c * q for q in t], -1)
-    if nombre == 'cesped':
+    if nombre == 'cesped' and SENDA:                                  # prado: manchas de pincel, briznas y corros de trébol
+        v, s, h = matas(5200, 5, 30, 2.7, .55, .35); p1, l1 = pinceladas(420, 61, 70, 20, .7, .5); mata = suave(.40, .54, niebla(7, 103, 3)); luz = .29 + .30 * s ** 1.3 + .13 * (v - .5) + .14 * (mata - .5) + .08 * (p1 - .5); c = np.stack([luz * (.98 + .12 * s + .05 * (p1 - .5)), luz * (1 + .03 * v), luz * (1.06 - .24 * s)], -1); alt = h * .8 + mata * .3
+        hojitas(c, alt, 620, 63, (5.5, 8), (4.2, 5.6), [(.44, .50, .40), (.52, .56, .40), (.38, .46, .42)], .55, .70, 3, suave(.46, .60, niebla(5, 65, 3))); ao = .55 + .45 * suave(.0, .5, h)
+    elif nombre == 'hojarasca' and SENDA:                             # hojas de todos los otoños, ramitas y claros de tierra húmeda
+        claro = suave(.40, .60, niebla(4, 71, 3)); c = k(.24 + .07 * (f - .5) + .03 * claro, 1.05, .95, .82); alt = np.zeros((T, T)); hojitas(c, alt, 900, 9, (8, 15), (4.5, 8), [(.50, .40, .27), (.42, .33, .24), (.56, .47, .28)], .3, .72); hojitas(c, alt, 850, 73, (7, 13), (4, 7), [(.62, .46, .28), (.56, .36, .24), (.50, .47, .29), (.66, .54, .33)], .5, .70); hojitas(c, alt, 90, 75, (22, 46), (1.3, 2.3), [(.36, .28, .23), (.45, .36, .29)], .7, .66)
+    elif nombre == 'nieve' and SENDA:                                 # nieve labrada por el viento: crestas de canto limpio con el lado frío
+        o = niebla(4, 133, 4, 7); w = niebla(3, 81, 3); onda = (V * 7 + (o - .5) * 3.4 + (f - .5) * .8) % 1; cresta = suave(0, .72, onda) * suave(1, .90, onda) * suave(.36, .60, w); v, l = pinceladas(300, 23, 60, 12, .3, 1.2); falda = suave(-.45, .45, np.clip((np.roll(o, -5, 0) - np.roll(o, 5, 0)) * 5, -1, 1)) * 2 - 1; frio = suave(.86, .97, onda) * suave(.40, .60, w)
+        luz = .89 + .035 * falda + .03 * (v - .5) + .05 * cresta - .08 * frio; c = np.stack([luz * (.955 + .045 * falda - .05 * frio), luz * (.99 - .015 * frio), luz * 1.06], -1); alt = o * .5 + cresta * .30; ALTO.update(nieve=.35)
+    elif nombre == 'arena' and SENDA:                                 # rizos anchos con otros finos encima, y conchas
+        o = np.sin((V * 9 + (f - .5) * 2.6 + (g - .5) * .3) * 2 * np.pi); o2 = np.sin((V * 31 + (f - .5) * 7 + (g - .5) * 1.2) * 2 * np.pi) * suave(.38, .62, niebla(4, 83, 3)); luz = np.roll(o, -5, 0); c = k(.74 + .06 * suave(-.2, .9, o) - .06 * suave(.3, .95, luz) + .035 * o2 + .08 * (f - .5) + .05 * (niebla(170, 131, 2) - .5), 1.06, .97, .82); alt = o * .10 + o2 * .05 + f * .10 + (g - .5) * .06; ALTO.update(arena=.18)
+        hojitas(c, alt, 70, 85, (2.5, 5), (1.8, 3.6), [(.96, .90, .82), (.90, .74, .66), (.62, .56, .52)], .25, .80)
+    elif nombre == 'cesped':
         v, s, h = matas(5200, 5, 30, 2.5, .55, .35); mata = suave(.35, .65, niebla(9, 103, 3)); luz = .30 + .30 * s ** 1.3 + .13 * (v - .5) + .10 * (mata - .5); c = np.stack([luz * (1.0 + .10 * s), luz * (1 + .03 * v), luz * (1.04 - .22 * s)], -1); alt = h * .8 + mata * .3; ao = .55 + .45 * suave(.0, .5, h)
     elif nombre == 'hojarasca':
         c = k(.26 + .06 * (f - .5), 1.05, .95, .85); alt = np.zeros((T, T)); r = np.random.default_rng(9)

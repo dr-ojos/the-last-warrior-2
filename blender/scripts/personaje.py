@@ -4,6 +4,7 @@
   sh taller.sh personaje guerrera --sexo mujer             otro cuerpo
   sh taller.sh personaje mole --musculo 1 --peso .8 --altura .8
   sh taller.sh personaje guerrero --clips todos            las 84 animaciones en lugar de la selección de combate
+  sh taller.sh personaje espadachina --sexo mujer --medidas recursos/laminas/kira.json   con las proporciones de una lámina (medidas.py)
 
 El cuerpo sale de MPFB (mallas CC0) y lleva su esqueleto «game_engine», con los nombres de hueso del maniquí de Unreal.
 Las animaciones son de Quaternius (CC0) y usan esos mismos nombres. movimiento.py las pasa de un cuerpo al otro. Es la base que se viste y se esculpe, no un diseño.
@@ -26,7 +27,7 @@ p = argparse.ArgumentParser(prog='personaje')
 p.add_argument('nombre'); p.add_argument('--sexo', choices=('hombre', 'mujer'), default='hombre')
 p.add_argument('--musculo', type=float, default=.85); p.add_argument('--peso', type=float, default=.5)
 p.add_argument('--altura', type=float, default=.6); p.add_argument('--edad', type=float, default=.5)
-p.add_argument('--clips', nargs='*', default=COMBATE); p.add_argument('--salida', default=os.path.join(RAIZ, 'salida', 'personajes'))
+p.add_argument('--medidas', help='proporciones tomadas de una lámina'); p.add_argument('--pecho', type=float, default=.5); p.add_argument('--clips', nargs='*', default=COMBATE); p.add_argument('--salida', default=os.path.join(RAIZ, 'salida', 'personajes'))
 a = p.parse_args(sys.argv[sys.argv.index('--') + 1:]); os.makedirs(a.salida, exist_ok=True); reloj = time.time()
 
 for o in list(bpy.data.objects): bpy.data.objects.remove(o)
@@ -34,7 +35,7 @@ for o in list(bpy.data.objects): bpy.data.objects.remove(o)
 # --- cuerpo y esqueleto
 cuerpo = HumanService.create_human(mask_helpers=True, macro_detail_dict=dict(
     gender=1. if a.sexo == 'hombre' else 0., age=a.edad, muscle=a.musculo, weight=a.peso, proportions=1., height=a.altura,
-    cupsize=.5, firmness=.7, race=dict(asian=.5, caucasian=.3, african=.2)))
+    cupsize=a.pecho, firmness=.7 if a.pecho == .5 else 1., race=dict(asian=.5, caucasian=.3, african=.2)))
 TargetService.bake_targets(cuerpo)
 rig = HumanService.add_builtin_rig(cuerpo, 'game_engine'); cuerpo.name = a.nombre; rig.name = a.nombre + '_rig'
 bpy.context.view_layer.objects.active = cuerpo
@@ -43,6 +44,7 @@ for m in list(cuerpo.modifiers):                      # quita la geometría auxi
 huesos = {b.name for b in rig.data.bones}
 for g in list(cuerpo.vertex_groups):
     if g.name not in huesos: cuerpo.vertex_groups.remove(g)
+if a.medidas: import medidas; medidas.aplica(cuerpo, rig, a.medidas)
 
 # --- dos materiales provisionales: piel y malla de entrenamiento
 def material(nombre, color, aspereza):

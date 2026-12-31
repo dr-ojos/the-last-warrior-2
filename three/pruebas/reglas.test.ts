@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ALIVIO, ATAQUES, ESPECIAL, FICHAS, GESTOS, PESO, OLEADAS, OLEADAS_CIUDAD, Partida, RADIO, cuando, enCurva, giroCorto, vuelo, type Orden, type Suceso } from '../src/combate/reglas.ts';
+import { ALIVIO, ATAQUES, ESPECIAL, FICHAS, GESTOS, HEROES, PESO, OLEADAS, OLEADAS_CIUDAD, Partida, RADIO, cuando, enCurva, giroCorto, vuelo, type Orden, type Suceso } from '../src/combate/reglas.ts';
 import { Distrito } from '../src/combate/distrito.ts';
 import { ESTILOS, PREFIJO } from '../src/combate/estilos.ts';
 const DT = 1 / 120, quieto = (): Orden => ({ mx: 0, mz: 0, correr: false, guardia: false });
@@ -58,7 +58,7 @@ test('cada golpe se carga despacio, corta de golpe y nunca vuelve atrás', () =>
     let antes = -1; for (let t = 0; t < 5; t += DT) { const x = enCurva(a.curva, t); assert.ok(x >= antes, n); antes = x; }
     assert.equal(a.curva[0][1], a.ini, n); assert.ok(Math.abs(a.curva.at(-1)![1] - a.fin) < 1e-9, n);
     if (a.curva.length === 2) { assert.ok(Object.values(GESTOS).some(g => g.acaba === n || g.pasa.includes(n)), `${n}: solo los gestos de un especial van a velocidad fija`); continue; }      // llevan su ritmo en la propia animación
-    for (const [i, g] of a.golpes.entries()) { const t = cuando(a.curva, g.desde); if (i && ESTILOS.some(e => n.startsWith(PREFIJO[e] + '_')) && cuando(a.curva, a.golpes[i - 1].hasta) > t - .12) continue;      // en las ráfagas de los estilos, el golpe anterior es la carga del siguiente
+    for (const [i, g] of a.golpes.entries()) { const t = cuando(a.curva, g.desde); if (g.fuego) continue; /* la llama corre sola por el suelo */ if (i && (/^ren_(rueca|replica)$/.test(n) || ESTILOS.some(e => n.startsWith(PREFIJO[e] + '_'))) && cuando(a.curva, a.golpes[i - 1].hasta) > t - .12) continue;      // en las ráfagas de los estilos y de Ren, el golpe anterior es la carga del siguiente
       const corta = (enCurva(a.curva, t + .02) - enCurva(a.curva, t)) / .02, carga = (enCurva(a.curva, t - .05) - enCurva(a.curva, t - .12)) / .07; assert.ok(corta > carga * 1.3, `${n}: corta a ${corta.toFixed(2)} y carga a ${carga.toFixed(2)}`); }
   }
 });
@@ -105,7 +105,7 @@ test('la pausa crece con el peso del golpe', () => {
 /** un rival que lanza el golpe rojo contra un jugador que hace lo que diga `orden` */
 function roja(orden: (r: Partida['yo'], falta: number) => Partial<Orden>, tipo: 'veterano' | 'campeon' = 'veterano', s = 2.2) { const { p, r } = duelo(3, tipo); r.quiere = 'rojo'; const todo: Suceso[] = []; for (let i = 0; i < s / DT; i++) { const a = r.ataque; p.paso(DT, { ...quieto(), ...orden(r, a ? cuando(a.curva, a.golpes[0].desde) - r.t : 9) }); todo.push(...p.recoge()); } return { p, r, s: todo }; }
 test('el golpe rojo avisa casi un segundo, solo lo usan el Veterano y los jefes, y ni la guardia ni la parada lo frenan', () => {
-  assert.ok(cuando(ATAQUES.rojo.curva, ATAQUES.rojo.golpes[0].desde) >= .85); assert.deepEqual(Object.entries(FICHAS).filter(([, f]) => f.ataques.some(([n]) => ATAQUES[n].rojo)).map(([n]) => n), ['veterano', 'campeon', 'kitsune', 'kurogane']); assert.ok(cuando(ATAQUES.luna.curva, ATAQUES.luna.golpes[0].desde) >= .85);
+  assert.ok(cuando(ATAQUES.rojo.curva, ATAQUES.rojo.golpes[0].desde) >= .85); assert.deepEqual(Object.entries(FICHAS).filter(([, f]) => f.ataques.some(([n]) => ATAQUES[n].rojo)).map(([n]) => n), ['veterano', 'campeon', 'kitsune', 'kurogane', 'verdugo']); assert.ok(cuando(ATAQUES.luna.curva, ATAQUES.luna.golpes[0].desde) >= .85);
   for (const orden of [() => ({ guardia: true }), (_: unknown, falta: number) => ({ guardia: falta < .1 })]) { const { p, s } = roja(orden); assert.ok(s.some(x => x.tipo === 'aviso' && x.rojo)); assert.ok(!s.some(x => x.tipo === 'parada' || x.tipo === 'bloqueo')); assert.ok(p.yo.vida < p.yo.vidaMax); }
 });
 test('esquivar bien el golpe rojo abre al rival; irse antes de tiempo, no', () => {
@@ -198,6 +198,23 @@ test('la carga y la patada de Kurogane se paran; su golpe rojo solo se esquiva',
   assert.ok(prueba('yunque', () => ({ guardia: true })).s.some(x => x.tipo === 'golpe')); let ya = false; const b = prueba('yunque', f => { const si = !ya && f < .14; ya ||= si; return { esquivar: si, mx: si ? 1 : 0 }; }); assert.equal(b.p.yo.vida, b.p.yo.vidaMax); assert.ok(b.s.some(x => x.tipo === 'abierto'));
 });
 
+// ------------------------------------------------------------------ El Verdugo, que solo sale en su duelo de prueba
+function mazo(d = 3) { const { p, r } = duelo(d, 'campeon'); Object.assign(r, { tipo: 'verdugo', vida: FICHAS.verdugo.vida, vidaMax: FICHAS.verdugo.vida }); return { p, r }; }
+test('el Verdugo no está en ninguna oleada, y sus golpes avisan y apuntan a tiempo', () => {
+  assert.ok(![...OLEADAS, ...OLEADAS_CIUDAD].flat().includes('verdugo')); const f = FICHAS.verdugo;
+  for (const n of new Set([...f.ataques, ...f.furia!.ataques].map(([x]) => x).concat(f.furia!.ruge!))) {
+    const a = ATAQUES[n]; assert.ok(cuando(a.curva, a.golpes[0].desde) >= (a.rojo ? .85 : .4), n); for (const [t] of [a.suelo, ...a.suelos ?? []].filter(x => !!x)) assert.ok(a.golpes.some(g => t >= g.desde - .02 && t <= g.hasta + .02), `${n}: el suelo se abre cuando pega`);
+  }
+});
+test('la llama del Verdugo corre en línea: alcanza a quien está enfrente y no a quien se aparta', () => {
+  const prueba = (lado: number) => { const { p, r } = mazo(3); r.quiere = 'ver_juicio'; let ya = false; const s: Suceso[] = []; for (let i = 0; i < 3 / DT; i++) { if (r.ataque && !ya && r.tClip > .95) { ya = true; const a = r.giro + lado; Object.assign(p.yo, { x: r.x + Math.sin(a) * 4.9, z: r.z + Math.cos(a) * 4.9 }); } p.paso(DT, quieto()); s.push(...p.recoge()); } return s.filter(x => x.tipo === 'golpe').length; };
+  assert.ok(prueba(0) > 0); assert.equal(prueba(.6), 0);
+});
+test('la fragua abre el suelo tres veces y el rugido suena una sola vez, al pasar de media vida', () => {
+  const { p, r } = mazo(2.2); r.furia = r.rugio = true; r.quiere = 'ver_fragua'; assert.equal(corre(p, 3.2).filter(s => s.tipo === 'suelo').length >= 3, true);
+  const b = mazo(3); b.r.vida = b.r.vidaMax / 2 - 5; b.r.furia = true; b.r.espera = 0; let ruge = 0, antes = ''; for (let i = 0; i < 9 / DT; i++) { b.p.yo.vida = b.p.yo.vidaMax; b.p.paso(DT, quieto()); b.p.recoge(); const n = b.r.estado === 'ataque' ? b.r.nombreAtaque! : ''; if (n === 'ver_rugido' && antes !== n) ruge++; antes = n; } assert.equal(ruge, 1);
+});
+
 // ---------------------------------------------------------------- el especial (Ñ)
 const TODO = ESPECIAL.carga + (ESPECIAL.cruces + 1) * ESPECIAL.cruce + ESPECIAL.silencio + 3 * ESPECIAL.tanda + ESPECIAL.cola, enie = (t: number) => ({ especial: t === 0 });
 test('el especial cruza a los rivales y todo el daño llega a la vez, al estallar', () => {
@@ -221,4 +238,12 @@ test('el especial corta un tajo propio, y al borde de la arena nadie se sale', (
   const { p, r } = duelo(1.4, 'campeon'); corre(p, .2, una('ligero')); assert.equal(p.yo.estado, 'ataque'); Object.assign(p.yo, { x: RADIO - 1.5, z: 0 }); Object.assign(r, { x: RADIO - .2, z: 0 });
   for (let t = 0; t < TODO; t += DT) { p.paso(DT, { ...quieto(), especial: t === 0 }); assert.ok(Math.hypot(p.yo.x, p.yo.z) <= RADIO + 1e-6); if (t > ESPECIAL.carga + .8 && t < ESPECIAL.carga + 1) assert.ok(Math.hypot(r.x - p.yo.x, r.z - p.yo.z) > 2.5); }
   corre(p, .5); assert.equal(p.especial, undefined); corre(p, .6, () => ({ mz: 1 })); assert.equal(p.yo.estado, 'libre');
+});
+
+test('el remate se completa con todos los héroes, caiga donde caiga el reloj', () => {
+  for (const h of Object.keys(HEROES) as (keyof typeof HEROES)[]) for (const paso of [DT, DT * .93, DT * .71]) {
+    const p = new Partida(3).encarna(h); for (let i = 0; i < 240; i++) p.paso(DT, quieto());
+    const r = p.rivales[0]; Object.assign(r, { x: p.yo.x + .3, z: p.yo.z + 1.2, estado: 'rendido', t: 0, dura: 3 });
+    p.paso(paso, { ...quieto(), fuerte: true }); assert.ok(p.remate, h); for (let i = 0; i < 420; i++) p.paso(paso, quieto()); assert.equal(p.bajas, 1, `${h}: el rival sobrevive al remate`);
+  }
 });

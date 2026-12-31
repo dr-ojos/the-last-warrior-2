@@ -9,6 +9,7 @@ import { Losas } from './losas';
 import { COLUMNAS, descomprime, type Terreno } from './mundo-datos';
 import { leeDe, type EstadoMundo } from './mundo-escena';
 import { Fuegos } from './dragon-fuego';
+import { lente, Niebla } from './dragon-niebla';
 import { CAPA_MUNDO, comun, luzMundo, material } from './mundo-luz';
 import { kitDe, Piezas } from './mundo-piezas';
 import { Suelo } from './mundo-terreno';
@@ -70,7 +71,11 @@ const NUBES_F = CIELO + /* glsl */`
 varying float cerca;
 void main() {
   vec4 su = texture(mapaSuelos, aMapa(lugar.xz)); float a = nubesD.y * smoothstep(1.7, .8, abs(su.b * 7. - min(avance, 6.))) * smoothstep(-1., 13., lugar.y - cotaFina(lugar.xz) + (nube(lugar.xz * .12 + tiempo * .03) - .5) * 7.) * smoothstep(900., 600., cerca); if (a < .01) discard; vec3 n = normalize(cara), v = normalize(lugar - cameraPosition);
-  float d = dot(n, solD) + (nube(lugar.xz * .09 + tiempo * .05) - .5) * .35, s = smoothstep(.34, .46, d), f = smoothstep(.70, .78, d); vec3 c = mix(sombraC * 1.25 + bajoC * .22, mix(vec3(1.), solC, .5) * mix(.98, .62, nocheD), s) + solC * f * .14; c = mix(c, aireEn(normalize(v + vec3(0., .1, 0.))), 1. - exp(-length(lugar - cameraPosition) * velo * .8)); sale(revela(c), a * .97);
+  float d = dot(n, solD) + (nube(lugar.xz * .09 + tiempo * .05) - .5) * .35, s = smoothstep(.34, .46, d), f = smoothstep(.70, .78, d); vec3 c = mix(sombraC * 1.25 + bajoC * .22, mix(vec3(1.), solC, .5) * mix(.98, .62, nocheD), s) + solC * f * .14;
+  #ifndef CAPITAL
+  float seno = smoothstep(nubesD.x - 12., nubesD.x + 12., lugar.y + (nube(lugar.xz * .045 - tiempo * .02) - .5) * 9.), sq = smoothstep(.40, .58, d * .62 + seno * .34); c = mix(mix(sombraC * .95, altoC, .30) + bajoC * .16, mix(vec3(1.), solC * .5, .5) * mix(.90, .60, nocheD), sq * (.45 + .55 * seno)) + solC * f * seno * .06;      // el valle entre dos olas de nube queda en sombra
+  #endif
+  c = mix(c, aireEn(normalize(v + vec3(0., .1, 0.))), 1. - exp(-length(lugar - cameraPosition) * velo * .8)); sale(revela(c), a * .97);
 }`;
 
 /** Penumbra ancha bajo copas, casas y rocas: va en el canal libre del mapa de luces. */
@@ -90,14 +95,14 @@ export interface Vuelo { x: number; z: number; r: number; talla: number; paso: n
 /** todo lo que distingue a un lugar de otro sobre la misma ruta de aventura */
 export interface Paisaje {
   carpeta: string; mas: THREE.ShaderMaterialParameters; horas: Hora[]; /** emblema de cada explanada, -1 sin él, y [radio, emblema] de la arena final */ emblemas?: number[]; arena: [number, number]; ligeras?: boolean;
-  /** metros que se dibujan: andando, por metro de altura, tope de lo anterior, y al mirar el horizonte */ alcance: [number, number, number, number]; fino: number; /** metros de más que sube la cámara sobre el terreno al otear, para no hundirse en la hierba */ alza?: number; /** luz de más para los luchadores cuando es de noche: sobre asfalto oscuro no se distinguían */ claro?: number;
+  /** metros que se dibujan: andando, por metro de altura, tope de lo anterior, y al mirar el horizonte */ alcance: [number, number, number, number]; fino: number; /** metros de más que sube la cámara sobre el terreno al otear, para no hundirse en la hierba */ alza?: number; /** luz de frente para los luchadores cuando el sol queda detrás */ frente?: number; /** luz de más para los luchadores cuando es de noche: sobre asfalto oscuro no se distinguían */ claro?: number;
   vuelos(ruta: (x: number, z: number) => number[], puente: (x: number, z: number, y: number, dx: number, dz: number, baja: number, cerca?: number) => Vuelo, S: NonNullable<Terreno['indice']['senda']>): Vuelo[]; /** hacia dónde se gira la vista en cada capítulo */ hitos: (readonly [number, number])[];
   /** lo que solo tiene este lugar; devuelve su paso por fotograma */ vida?(p: { mundo: Escenario; t: Terreno; u: Luz; piezas: Piezas; lee: (n: string) => Promise<ArrayBuffer> }): Promise<(dt: number, x: number, z: number, alcance: number) => void>;
 }
 export type Luz = Awaited<ReturnType<typeof luzMundo>> & ReturnType<typeof luzDragon>;
 const en = (e: number, s: number) => [s + 1290, 1180 - e] as const;
 export const SENDA: Paisaje = {
-  carpeta: 'dragon', mas: MAS, horas: HORAS, arena: [20.5, 7], alcance: [190, .5, 110, 620], fino: 58,
+  carpeta: 'dragon', mas: MAS, frente: 1, horas: HORAS, arena: [20.5, 7], alcance: [190, .5, 110, 620], fino: 58,
   hitos: [en(-1900, 1700), en(452, 749), en(452, 749), en(896, 633), en(1180, -1290), en(1180, -1290), en(1180, -1290), en(1180, -1290)],     // el mar, el coloso, el árbol madre, el templo…
   vuelos: (ruta, puente, S) => [
     { x: en(-1560, 1470)[0], z: en(-1560, 1470)[1], r: 520, talla: .9, paso: 19, p: a => { const [x, z] = en(-1590, 1500); return new V3(x + Math.sin(a) * 74, 20 + 11 * Math.sin(a * 2 + .6), z + Math.cos(a) * 92); } },
@@ -113,7 +118,7 @@ export async function abreDragon(mundo: Escenario, t: Terreno, P = SENDA) {
   const [kit, luces, flujo, caliza] = await Promise.all([kitDe(lee), lee('luces.bin').then(descomprime), lee('flujo.bin').then(descomprime), piedra()]);
   mundo.caliza = caliza; mundo.losas = new Losas(superficie(caliza, ambiente.u, 0)); mundo.losas.malla.position.y = S.cumbre; escena.add(mundo.losas.malla); escena.fog = new THREE.FogExp2('#cfe0ff', .002);
   const d = luzDragon(), u = Object.assign(await luzMundo(t, new Uint8Array(luces), new Uint8Array(flujo), ambiente.u.tiempo, ambiente.u.viento, P.carpeta), d), tiempo = u.tiempo; u.campo.value = 1; abriga(t, u.mapaLuces.value);
-  const suelo = new Suelo(t, u, { suelo: SUELO_D, agua: AGUA_D, hierbaV: HIERBA_VD, hierbaF: HIERBA_FD, ladoHierba: LADO_HIERBA_D, mas: MAS }), piezas = new Piezas(t, u, kit, { V: PIEZA_VD, F: PIEZA_FD, mas: MAS, halo: d.nocheD, ligeras: P.ligeras }); escena.add(suelo.grupo, piezas.grupo); const fuegos = t.indice.piezas.some(p => p.f) ? new Fuegos(t, u) : undefined; if (fuegos) escena.add(fuegos.malla);
+  const suelo = new Suelo(t, u, { suelo: SUELO_D, agua: AGUA_D, hierbaV: HIERBA_VD, hierbaF: HIERBA_FD, ladoHierba: LADO_HIERBA_D, mas: MAS }), piezas = new Piezas(t, u, kit, { V: PIEZA_VD, F: PIEZA_FD, mas: MAS, halo: d.nocheD, ligeras: P.ligeras }); escena.add(suelo.grupo, piezas.grupo); const fuegos = t.indice.piezas.some(p => p.f) ? new Fuegos(t, u) : undefined; if (fuegos) escena.add(fuegos.malla); const bruma = HORAS.some(h => h.bruma) ? new Niebla(t, u) : undefined; if (bruma) escena.add(bruma.malla, lente(u));
 
   S.explanadas.forEach((n, i) => { const b = t.indice.batallas.find(q => q.nombre === n)!; const k = P.emblemas?.[i] ?? i; u.explas.value[i].set(b.x, b.z, k < 0 ? -1 : b.r - 1, k); }); u.explas.value[8].set(0, 0, ...P.arena);
 
@@ -154,9 +159,12 @@ void main() { vec2 caja = vec2(74., 84.), c = foco.xz + vec2(-14., 0.), p = dato
   #ifdef CAPITAL
   float fuerza = .55 * smoothstep(2., 1.2, avance);
   #else
-  float fuerza = max(max(smoothstep(2.4, 3., avance) * smoothstep(4.1, 3.6, avance), .55 * smoothstep(4.4, 5., avance) * smoothstep(5.9, 5.5, avance)), .40 * smoothstep(1.4, .4, avance));
+  float fuerza = smoothstep(4., 15., length(p - foco.xz)) * max(max(.62 * smoothstep(2.4, 3., avance) * smoothstep(4.1, 3.6, avance), .42 * smoothstep(4.4, 5., avance) * smoothstep(5.9, 5.5, avance)), .34 * smoothstep(2.5, 2.1, avance));
   #endif
   vec2 o = abs(p - c) / caja * 2.; a = fuerza * smoothstep(.10, .34, sombra) * smoothstep(1., .75, max(o.x, o.y)) * (.55 + .45 * sin(tiempo * .35 + h)) * smoothstep(7., 16., length(m - cameraPosition)) * (2. - corta);
+  #ifndef CAPITAL
+  a *= .82;
+  #endif
   gl_Position = projectionMatrix * viewMatrix * vec4(m + lado * position.x * (1.1 + 1.9 * dato.z), 1.); }`, comun(t) + DECLARA + 'varying vec2 q; varying float a, h; void main() { float x = 1. - q.x * q.x, f = x * x * smoothstep(1., .1, q.y) * smoothstep(-1., -.45, q.y) * (.55 + .45 * nube1(vec2(q.x * 2.2 + h, tiempo * .12 + h))); gl_FragColor = vec4(solC * f * a * .16, 1.);\n#include <colorspace_fragment>\n}', { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide })), 5)); }
 
   // --- corrientes: pétalos que suben en espiral y se inclinan hacia donde llevan
@@ -203,11 +211,12 @@ void main() { vec2 caja = vec2(74., 84.), c = foco.xz + vec2(-14., 0.), p = dato
     if (cuadros < 20) { ensayo.position.set(x, mundo.cota - 1, z); if (++cuadros === 20) { escena.remove(ensayo); ensayo.geometry.dispose(); } }
     const dt = Math.max(0, Math.min(.1, tiempo.value - antes)); antes = tiempo.value; const y = mundo.cota, cumbre = suave(300 - Math.hypot(x, z), 0, 200); if (avance < 0) avance = meta; avance += (meta - avance) * (quieto ? 1 - Math.exp(-.5 * dt) : 1); quieto = true;
     const k = Math.min(6.999, avance + cumbre * (avance > 5.5 ? 1 : 0)), i = Math.floor(k), f = suave(k - i, .25, 1); color(u.solC.value, 'sol', i, f).multiplyScalar(mezcla(i, f, h => h.fuerza)); color(u.sombraC.value, 'sombra', i, f); color(u.altoC.value, 'alto', i, f); color(u.bajoC.value, 'bajo', i, f); color(u.motaC.value, 'mota', i, f); u.avance.value = k; u.nocheD.value = mezcla(i, f, h => h.noche); u.velo.value = mezcla(i, f, h => h.velo);
+    bruma?.paso(x, z, mezcla(i, f, h => h.bruma ?? 0));
     const n0 = HORAS[i].nubes, n1 = HORAS[i + 1].nubes; if (n0[1] && n1[1]) u.nubesD.value.set(n0[0] + (n1[0] - n0[0]) * f, n0[1] + (n1[1] - n0[1]) * f); else u.nubesD.value.set(n0[1] ? n0[0] : n1[0], n0[1] + (n1[1] - n0[1]) * f);
     u.solD.value.set(...HORAS[i].dir).normalize().lerp(sitio.set(...HORAS[i + 1].dir).normalize(), f).normalize();
     estado.mirada += (estado.otea - estado.mirada) * (1 - Math.exp(-3.2 * dt)); const mirada = estado.mirada < .002 ? estado.mirada = 0 : estado.mirada; u.foco.value.set(x, y + 1 + mundo.sube, z); u.corta.value = 1 + mirada;
     { const [hx, hz] = HITOS[Math.floor(k)], r = Math.atan2(hx - x, hz - z) - (Math.PI * 1.5 - .31); estado.horizonte = THREE.MathUtils.clamp(Math.atan2(Math.sin(r), Math.cos(r)), -1.75, 1.75) || 1e-3; }
-    sol.target.position.set(x - 6, y, z); sol.position.copy(u.solD.value).multiplyScalar(74).add(sol.target.position); const fz = mezcla(i, f, h => h.fuerza); sol.color.copy(u.solC.value).multiplyScalar(1 / fz); sol.intensity = fz * 2.3 + destello * 2; cielo.color.copy(u.sombraC.value).lerp(u.altoC.value, .3); cielo.groundColor.copy(u.bajoC.value).multiplyScalar(.55); cielo.intensity = 4.6; const claro = (P.claro ?? 0) * u.nocheD.value; if (claro) { cielo.color.lerp(BLANCO, claro * .4); cielo.groundColor.lerp(BLANCO, claro * .25); cielo.intensity *= 1 + claro; } relleno.color.copy(u.bajoC.value); relleno.intensity = 2.4 * (1 + claro); relleno.position.set(9, 5, 4);
+    sol.target.position.set(x - 6, y, z); sol.position.copy(u.solD.value).multiplyScalar(74).add(sol.target.position); const fz = mezcla(i, f, h => h.fuerza); sol.color.copy(u.solC.value).multiplyScalar(1 / fz); sol.intensity = fz * 2.3 + destello * 2; cielo.color.copy(u.sombraC.value).lerp(u.altoC.value, .3); cielo.groundColor.copy(u.bajoC.value).multiplyScalar(.55); cielo.intensity = 4.6; const claro = (P.claro ?? 0) * u.nocheD.value; if (claro) { cielo.color.lerp(BLANCO, claro * .4); cielo.groundColor.lerp(BLANCO, claro * .25); cielo.intensity *= 1 + claro; } relleno.color.copy(u.bajoC.value); relleno.intensity = 2.4 * (1 + claro); relleno.position.set(9, 5, 4); if (P.frente) { const f = P.frente * suave(.45 - u.solD.value.z, 0, .8); relleno.position.set(9 - 6 * f, 5 + f, 4 + 8 * f); relleno.intensity *= 1 + 1.1 * f; cielo.intensity *= 1 + .35 * f; }
     const niebla = escena.fog as THREE.FogExp2; niebla.color.copy(u.bajoC.value); niebla.density = u.velo.value * .8; const r = alumbra(x, z, 0), g = alumbra(x, z, 1), b = alumbra(x, z, 2), m = Math.max(r, g, b, .001); farol.color.setRGB(r / m, g / m, b / m); farol.intensity = m * 13 * u.nocheD.value; farol.position.set(x + .8, y + 3 + mundo.sube, z - .6);
     if (fuegos) { fuegos.paso(x, y + mundo.sube, z, mirada > .04); const c = fuegos.cara; if (c.fuerza > farol.intensity / 16) { farol.color.setRGB(c.r, c.g, c.b); farol.intensity = Math.min(3.4, c.fuerza) * 16; farol.position.set(x + c.x * 2.1, y + mundo.sube + 1.1 + Math.max(.2, c.y) * 1.5, z + c.z * 2.1); } }
     cupula.position.copy(camara.position); centro.value.set(Math.round(x / 10) * 10 - 120, Math.round(z / 10) * 10); nubes.visible = u.nubesD.value.y > .01;

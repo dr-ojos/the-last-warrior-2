@@ -284,7 +284,34 @@ class Senda(Trazado):
         for a in np.nonzero(q)[0]:
             grande = p[a] > .7 and cam[a] > 12; t = ['penasco_1', 'penasco_2', 'aguja', 'roca_3', 'laja'][int(az[a] * 5)] if grande and az[a] < .85 else f'roca_{1 + int(az[a] * 3.99)}'; t = 'roca_2' if t == 'roca_3' and cam[a] < 5 else t; self.plantas.append((t, e[a], s[a], .7 + .7 * r.random(), r.random()))
         for (ie, is_, iy, n) in ISLAS: ra = dict(isla_1=9, isla_2=14, isla_3=20)[n]; [self.fijas.append((t, ie + math.sin(g) * ra * .72, is_ + math.cos(g) * ra * .72 - .5, iy + .1, k_)) for t, g, k_ in (('cerezo_1', 2.6, .9), ('cerezo_2', 3.6, .8), ('arce_1', 4.6, .7), ('roca_2', 1.6, .8), ('margarita', .4, 1.2), ('margarita', 5.6, 1.2))]
+        self.roquedos(rejilla, aire)
         for t, e, s, y, k_ in self.fijas: self.pon(t, e, s, r.random() * 6, y, x=k_, a=k_, z=k_)
+
+    def roquedos(self, rejilla, aire):
+        """afloramientos en grupo sobre las laderas peladas: una peña que manda, rocas a su pie y monte bajo que las cose al prado.
+        Van siempre al norte del camino, para no tapar al guerrero, y con su propio azar: lo ya sembrado no se mueve"""
+        m = self.m; r = np.random.default_rng(1409); gy, gx = np.gradient(m['h'], PASO); cam_ = np.concatenate([self.R[:, :2]] + [l['puntos'][:, :2] for l in m['lineas'].values()])
+        a = np.arange(-LADO / 2 + 20, LADO / 2 - 20, 15.); ee, ss = np.meshgrid(a, a); ee, ss = (ee + r.uniform(-6, 6, ee.shape)).ravel(), (ss + r.uniform(-6, 6, ss.shape)).ravel(); vale = lambda k, e, s: en(k, e, s)
+        q = (vale(m['d0'], ee, ss) < 130) & (vale(m['camino'], ee, ss) > 8) & (vale(m['agua'], ee, ss) > 7) & (vale(m['h'], ee, ss) > 2.5) & (vale(aire, ee, ss) > 22) & (vale(self.losa, ee, ss) > 8) & (vale(self.plaza_, ee, ss) > 10) & (vale(self.campo.astype(np.float32), ee, ss) < .05); ee, ss = ee[q], ss[q]
+        p = np.hypot(vale(gx, ee, ss), vale(gy, ee, ss)); cap = vale(m['cap'], ee, ss); mancha = vale(ruido(85, 1411), ee, ss) * .5 + .5; c = np.floor(cap).clip(0, 6).astype(int); quiere = np.array([.50, .16, .26, .12, .62, .10, .22])[c] * suave(.20, .50, mancha) * (1 - suave(1.1, 1.5, p)) * mezcla(.6, 1.2, suave(.10, .5, p)) * mezcla(1.9, .8, suave(18, 60, vale(m['camino'], ee, ss))); q = r.random(len(ee)) < quiere; dados = r.random((len(ee), 40)); puestas = 0
+        hechas = []
+        for i in np.nonzero(q)[0]:
+            e, s, d = ee[i], ss[i], dados[i]; cerca = cam_[np.argmin((cam_[:, 0] - e) ** 2 + (cam_[:, 1] - s) ** 2)]
+            if e - cerca[0] < 6 or self.choca((e - 4, e + 4, s - 4, s + 4)) or any(math.hypot(e - u, s - v) < 20 for u, v in hechas): continue
+            hechas.append((e, s)); puestas += 1; k = (1.0 + .75 * d[0]) * float(mezcla(.50, 1, suave(10, 34, vale(m['camino'], e, s)))); self.plantas.append((['penasco_1', 'penasco_2', 'aguja', 'penasco_1'][int(d[1] * 4)] if c[i] else ['penasco_1', 'penasco_2', 'laja'][int(d[1] * 3)], e, s, k, d[2])); g0 = d[3] * 6.28
+            for j in range(3 + int(d[4] * 3)):
+                g = g0 + j * 2.1 + d[5 + j] * .9; f = (2.3 + 2.4 * d[11 + j]) * k; u, v = e + math.sin(g) * f - 1.2, s + math.cos(g) * f
+                if vale(m['camino'], u, v) > 3 and not self.choca((u - 1, u + 1, v - 1, v + 1)): self.plantas.append((f'roca_{1 + int(d[17 + j] * 3.99)}', u, v, (.75 - .09 * j) * (1 + .5 * d[23 + j]), d[29 + j]))
+            monte = [('zarza', 'brezo', 'susuki', 'mata'), ('azalea', 'margarita', 'mata', 'hortensia'), ('brezo', 'lirio', 'mata', 'zarza'), ('helecho', 'helecho', 'hortensia', 'mata'), ('brezo', 'azalea', 'helecho', 'susuki'), ('susuki', 'zarza', 'helecho', 'mata'), ('zarza', 'mata', 'zarza', 'mata')][c[i]]
+            for j in range(9):
+                g = j * 2.4 + d[35] * 6; f = (1.9 + .62 * j) * k * .8; u, v = e + math.sin(g) * f - 1., s + math.cos(g) * f
+                if vale(m['camino'], u, v) > 1.2 and not self.choca((u - .6, u + .6, v - .6, v + .6)): self.plantas.append((monte[(j + int(d[36] * 4)) % 4], u, v, .95 + .55 * d[(j * 7) % 40], d[(j * 11) % 40]))
+        # corros de flor en los prados abiertos de la playa y de la garganta
+        a = np.arange(-LADO / 2 + 20, LADO / 2 - 20, 3.4); ee, ss = np.meshgrid(a, a); ee, ss = (ee + r.uniform(-1.6, 1.6, ee.shape)).ravel(), (ss + r.uniform(-1.6, 1.6, ss.shape)).ravel(); cap = vale(m['cap'], ee, ss)
+        q = (vale(m['d0'], ee, ss) < 75) & ((cap < .95) | ((cap > 4) & (cap < 4.95))) & (vale(m['camino'], ee, ss) > .9) & (vale(m['agua'], ee, ss) > 3) & (vale(m['h'], ee, ss) > 5) & (vale(self.losa, ee, ss) > 1.5) & (vale(self.plaza_, ee, ss) > 1.5) & (vale(self.campo.astype(np.float32), ee, ss) < .05) & (np.hypot(vale(gx, ee, ss), vale(gy, ee, ss)) < .8); ee, ss, cap = ee[q], ss[q], cap[q]
+        corro = vale(ruido(26, 1423), ee, ss) * .5 + .5; clase = vale(ruido(60, 1427), ee, ss) * .5 + .5; q = r.random(len(ee)) < .62 * suave(.60, .74, corro)
+        for e, s, c_, g in zip(ee[q], ss[q], clase[q], r.random(int(q.sum()))):
+            if not self.choca((e - .8, e + .8, s - .8, s + .8)): self.plantas.append((('brezo' if g < .75 else 'susuki') if c_ < .5 else ('margarita' if g < .8 else 'brezo'), e, s, .8 + .5 * g, (g * 7) % 1))
 
 
 def compone(m, piezas):

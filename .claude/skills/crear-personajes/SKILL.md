@@ -1,6 +1,6 @@
 ---
 name: crear-personajes
-description: Crea, viste, corrige y exporta personajes de The Last Warrior 2 conversando con el usuario, a partir de una descripción o de una lámina. Úsala cuando pida un personaje nuevo (jugador, enemigo, jefe, aldeano), otra versión de uno que ya existe, cambiar cuerpo, rostro, armadura o colores, diseñar una armadura nueva, o cuando corrija uno que acabas de hacer. Guarda lo aprendido con cada personaje.
+description: Crea, viste, corrige y exporta personajes de The Last Warrior 2 conversando con el usuario, a partir de una descripción o de una lámina. Úsala cuando pida un personaje nuevo (jugador, enemigo, jefe, aldeano), otra versión de uno que ya existe, cambiar cuerpo, rostro, armadura o colores, diseñar una armadura nueva, o cuando corrija uno que acabas de hacer. Guarda lo aprendido con cada personaje. Desde otro proyecto, úsala cuando el usuario la nombre o pida hacer un personaje con esta herramienta, no para tocar los que ya tiene ese proyecto.
 ---
 
 # Crear personajes
@@ -8,6 +8,22 @@ description: Crea, viste, corrige y exporta personajes de The Last Warrior 2 con
 El usuario describe o enseña una lámina. Tú haces el personaje, lo revisas, se lo enseñas y lo corriges con él. No le pidas que use mandos ni la terminal: la página `creador.html` es solo un apoyo para ver y retocar.
 
 **Lee antes [aprendido.md](aprendido.md)**: gustos del usuario, errores ya cometidos y personajes aprobados de los que partir. Para el cuerpo manda [proporciones-humanas](../proporciones-humanas/SKILL.md).
+
+## Dónde trabaja
+
+Todo se hace en la carpeta de The Last Warrior 2, aunque la llamen desde otro proyecto. Las rutas y los comandos de esta skill parten de esa raíz. Si no estás en ella, búscala antes de nada:
+
+```bash
+for d in ~/.claude/skills ~/.agents/skills; do [ -e "$d/crear-personajes" ] && cd -P "$d/crear-personajes" && cd ../../.. && pwd && break; done
+```
+
+Desde otro proyecto, además:
+
+- Usa rutas completas a partir de esa raíz, entre comillas porque lleva espacios, también para los archivos que enlaza esta skill: `sh "<raíz>/taller.sh" creador <nombre>`, `cd "<raíz>/three" && …`.
+- Lee `AGENTS.md` y `MEMORY.md` de la raíz: fuera de ella no se cargan solos. Mandan sobre el personaje; en los archivos del otro proyecto mandan las reglas del otro.
+- La ficha, los modelos y lo aprendido se guardan en la raíz, nunca una copia de la herramienta en el otro proyecto. Una lámina que esté fuera se pasa con su ruta completa.
+- Entrega con el personaje ya aprobado: copia `<raíz>/salida/web/<nombre>.glb` (ligero, Three.js) o `salida/personajes/<nombre>.glb` y `.fbx` a la carpeta que diga el usuario, sin pisar nada que ya exista allí.
+- Viajan el modelo, el esqueleto del maniquí de Unreal y las animaciones. Golpes, efectos y especial son código de este juego: adaptarlos es otro encargo. SoloWarriors usa otro formato y otro esqueleto, y solo se modifica si el usuario lo pide.
 
 ## Pasos
 

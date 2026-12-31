@@ -18,7 +18,7 @@ const TRES: [Heroe, string, string, string, (c: Object3D, a: AnimationClip[]) =>
   ...ESTILOS.map((e): typeof TRES[number] => { const p = PREFIJO[e] + '_'; return [e, p, p[0].toUpperCase() + p.slice(1), '', (c, a) => deEstilo(e, c, a)]; })];
 function corre(p: Partida, s: number, orden: (t: number) => Partial<Orden> = () => ({})) { const todo: Suceso[] = []; for (let i = 0; i < Math.round(s / DT); i++) { p.paso(DT, { ...quieto(), ...orden(i * DT) }); todo.push(...p.recoge()); } return todo; }
 function duelo(quien: Heroe, d = 1.4) { const p = new Partida(3).encarna(quien); corre(p, 1.5); const r = p.rivales[0]; Object.assign(p.yo, { x: 0, z: 0, giro: 0 }); Object.assign(r, { x: 0, z: d, giro: Math.PI, espera: 99, puesto: 0, v: 0, vida: 900, vidaMax: 900 }); return { p, r }; }
-const alcanza = (quien: Heroe) => { const h = HEROES[quien], vistos = new Set<string>(), cola = [...Object.values(h.inicia), h.embiste, h.arrolla, h.salta, ...h.remate]; while (cola.length) { const n = cola.pop()!; if (vistos.has(n)) continue; assert.ok(ATAQUES[n], n); vistos.add(n); cola.push(...Object.values(ATAQUES[n].sigue ?? {})); } return vistos; };
+const alcanza = (quien: Heroe) => { const h = HEROES[quien], vistos = new Set<string>(), cola = [...Object.values(h.inicia), h.embiste, h.arrolla, h.salta, ...h.remate, ...h.replica ? [h.replica] : []]; while (cola.length) { const n = cola.pop()!; if (vistos.has(n)) continue; assert.ok(ATAQUES[n], n); vistos.add(n); cola.push(...Object.values(ATAQUES[n].sigue ?? {})); } return vistos; };
 
 for (const [quien, pre, Pre, cuerpo, crea] of TRES) {
   const nombre = FICHAS[quien].nombre, suyos = Object.keys(ATAQUES).filter(n => n.startsWith(pre)), gestos = [GESTOS[quien].carga, ...GESTOS[quien].pasa, GESTOS[quien].acaba];

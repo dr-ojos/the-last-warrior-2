@@ -73,3 +73,11 @@ test('hay hoguera en cada descanso y ningún fuego estorba donde se pelea ni en 
 test('las luces vivas van sin bucles: con uno, Metal tardaba 10 ms más por fotograma', async () => {
   const s = await readFile(new URL('../src/combate/dragon-luz.ts', import.meta.url), 'utf8'), v = s.slice(s.indexOf('const VIVA ='), s.indexOf('void envejece')); assert.ok(v.includes('vec3 lumbre(')); assert.ok(!/for \(int/.test(v));
 });
+test('las peñas de los roquedos dejan libres la senda, los caminos apartados y las explanadas', () => {
+  const grandes = Array.from({ length: t.nPlantas }, (_, q) => t.planta(q)).filter(p => /^(penasco|aguja|laja)/.test(t.indice.piezas[t.indice.especies[p.especie][0]].n)); assert.ok(grandes.length > 300);
+  for (const p of grandes) { for (const b of t.indice.batallas) assert.ok(Math.hypot(p.x - b.x, p.z - b.z) >= b.r - 1, `peña dentro de ${b.nombre}`); for (const c of t.indice.caminos) for (const q of c.p) assert.ok(Math.hypot(p.x - q[0], p.z - q[1]) > 2.5, `peña en ${c.nombre}: ${p.x.toFixed()}, ${p.z.toFixed()}`); }
+});
+test('la niebla es solo de la senda, no usa bucles y se abre alrededor del guerrero', async () => {
+  const lee = (n: string) => readFile(new URL(`../src/combate/${n}`, import.meta.url), 'utf8'), [luz, capital, niebla] = await Promise.all(['dragon-luz.ts', 'capital-luz.ts', 'dragon-niebla.ts'].map(lee)); assert.equal(luz.match(/bruma: [\d.]+ }/g)?.length, 8); assert.ok(!/bruma:/.test(capital));
+  const sombreador = niebla.slice(niebla.indexOf('const V ='), niebla.indexOf('this.malla =')); assert.ok(!/for \(int/.test(sombreador)); assert.ok(sombreador.includes('length(p - foco.xz)'));
+});

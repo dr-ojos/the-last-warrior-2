@@ -16,6 +16,11 @@ Se juega en `combate.html?modo=dragon`. Se regenera con `sh taller.sh dragon`, o
 | Refuerzos de cada explanada y oleadas de la cumbre | `REFUERZOS` (también los de los caminos apartados) y `OLEADAS_CUMBRE`, en `three/src/combate/dragon.ts` |
 | Sellos, descansos, corrientes, amuletos, bosque y adornos | `blender/scripts/dragon_trazado.py` |
 | Piezas: coloso, espada, torii, templo, dragón… | `blender/scripts/dragon_kit.py` y `dragon_estatuas.py` |
+| Antorchas, braseros, faroles, hogueras, copas de los árboles, arbustos, torii y cantos del camino | `blender/scripts/dragon_arte.py` |
+| Dónde va cada fuego y cada canto | `luminarias` y `bordillos`, en `dragon_trazado.py` |
+| Llama, brasas, humo y latido de la luz | `three/src/combate/dragon-fuego.ts` |
+| Cómo alumbra el fuego y las sombras que proyecta | `lumbre` y `tapado`, en `dragon-luz.ts` |
+| Musgo, churretes, laca y pan de oro | `envejece` y `PIEZA_FD`, en `dragon-luz.ts` |
 | Hora del día y colores de cada capítulo | `HORAS`, en `three/src/combate/dragon-luz.ts` |
 | Texturas de suelos, roca, corteza y hojas | `blender/scripts/dragon_texturas.py`. `TONO` guarda el tono medio de cada suelo y `ALTO`, cuánto pesa su altura al mezclarse |
 | Penumbra bajo copas y rocas, haces de sol | `abriga` y «haces de sol», en `dragon-escena.ts` |
@@ -66,5 +71,7 @@ Se miden con `node herramientas/explanadas.mjs 12 apartados`.
 - `node --test pruebas/dragon.test.ts` recorre a pie la senda y los ramales, vuela con cada corriente, conquista las ocho explanadas y comprueba que sin los sellos no se llega a la cumbre.
 - Los puentes rojos se colocan con `cruce`, que endereza el camino bajo el tablero. Junto a sus bocas no crece nada.
 - El relieve va cada 2 m. Bajo un puente (`VANOS`) nada puede asomar por encima del tablero.
+- Nada de bucles sobre las luces en los sombreadores del suelo y de las piezas: con uno, Metal tardaba unos 10 ms más por fotograma. Se escriben desenrollados con `por`. El de las piezas va justo: al añadirle cálculos puede pasar de golpe a costar 6 u 8 ms más, así que hay que medirlo.
+- `dragon_texturas.SENDA` separa las texturas de esta senda (tierra, piedra tallada, hierro y hojas) de las que comparte con la capital.
 - Los sombreadores no admiten tildes ni eñes en los nombres.
-- La luz pintada, el agua, las nubes, la nieve, los emblemas y el vuelo del dragón son del navegador. En Unreal habrá que rehacerlos.
+- La luz pintada, el fuego, el agua, las nubes, la nieve, los emblemas y el vuelo del dragón son del navegador. En Unreal habrá que rehacerlos.

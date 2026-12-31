@@ -36,6 +36,7 @@ Desde esta carpeta:
 | `sh taller.sh armadura errante --diseno errante` | Ronin, el espadachín de SoloWarriors, rehecho. [Guía](docs/traje-errante.md) |
 | `sh taller.sh armadura ren --diseno ren` | Ren, el de las dos hojas. [Guía](docs/traje-ren.md) |
 | `sh taller.sh armadura kira --diseno kira --cuerpo duelista` | Kira, la duelista. [Guía](docs/traje-kira.md) |
+| `sh taller.sh armadura verdugo --diseno verdugo --cuerpo coloso --textura 4096` | El Verdugo, jefe con yelmo de cuernos y martillo en llamas. Se prueba en `combate.html?modo=coliseo&duelo=verdugo`. [Guía](docs/traje-verdugo.md) |
 | `sh taller.sh armadura ronin` | Armadura de ronin con luz de neón, a medida del guerrero. También `--color ff2a3c`, `--cuerpo otro` y `--sin-hornear` para probar formas deprisa |
 | `sh taller.sh abrir salida/personajes/guerrero.blend` | Abre Blender con los complementos del proyecto |
 | `cd three && npm run optimizar -- ../salida/personajes/guerrero.glb` | Copia ligera para la web en `salida/web` |
@@ -44,7 +45,7 @@ Cada personaje, arena y arma salen en `.blend`, `.glb` (Three.js) y `.fbx` (Unre
 
 ## Crear personajes conversando
 
-Pídeselo a Claude o a Codex en este proyecto: «crea un ronin viejo y delgado con capa roja», o dale una lámina. Los dos leen la skill [crear-personajes](.claude/skills/crear-personajes/SKILL.md), montan el personaje, revisan su [lámina](salida/vistas/personajes/capitana.png) y lo corrigen contigo. Lo que corriges queda en [lo aprendido](.claude/skills/crear-personajes/aprendido.md) y se aplica al siguiente.
+Pídeselo a Claude o a Codex en este proyecto, o en otro nombrando la skill (`/crear-personajes` en Claude, `$crear-personajes` en Codex): «crea un ronin viejo y delgado con capa roja», o dale una lámina. Los dos leen la skill [crear-personajes](.claude/skills/crear-personajes/SKILL.md), montan el personaje, revisan su [lámina](salida/vistas/personajes/capitana.png) y lo corrigen contigo. Lo que corriges queda en [lo aprendido](.claude/skills/crear-personajes/aprendido.md) y se aplica al siguiente.
 
 Cada personaje elige cómo pelea: espada, mandoble, espadas dobles, lanza, hacha o cuerpo a cuerpo. Con eso ya se juega, en http://127.0.0.1:5460/combate.html?heroe=capitana&estilo=lanza. [Guía de estilos](docs/estilos-de-combate.md).
 

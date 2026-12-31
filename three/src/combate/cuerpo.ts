@@ -193,7 +193,7 @@ export class Cuerpo {
     for (let k = 0; k < N; k++) { const x = this.restos[k].en(this.tResto); this.q[k].copy(this.meta[k]); if (x) this.q[k].premultiply(q1.setFromAxisAngle(this.restos[k].eje, x)); }
     this.cad.copy(this.cadMeta); (['x', 'y', 'z'] as const).forEach((e, k) => { const r = this.restoCad[k]; this.cad[e] += r.en(this.tResto) * r.eje.x; });
     if (dt > 1e-4) { for (let k = 0; k < N; k++) { this.antes2[k].copy(this.antes[k]); this.antes[k].copy(this.q[k]); } this.cadAntes2.copy(this.cadAntes); this.cadAntes.copy(this.cad); this.dtAntes = dt; }
-    const S = en === 'ataque' ? l.ataque?.suelo : undefined, hinca = S ? 1 - suave(Math.abs(l.tClip - S[0] - .04), .16, .42) : 0;      // la hoja va al suelo: ahí ni se adelanta ni rebota
+    const S = en === 'ataque' ? l.ataque?.suelo : undefined; let hinca = S ? 1 - suave(Math.abs(l.tClip - S[0] - .04), .16, .42) : 0; for (const x of S && l.ataque!.suelos || []) hinca = Math.max(hinca, 1 - suave(Math.abs(l.tClip - x[0] - .04), .16, .42));      // la hoja va al suelo: ahí ni se adelanta ni rebota
     this.asientaSe(dt, hinca, camina ? 1 - .55 * suave(this.rapidez, 1.7, 3.6) : firme ? 1 : .5);
     this.fk(); this.pechoPuro.compose(this.wp[i.spine_03], this.wq[i.spine_03], v5.set(1, 1, 1));
     // 3 · la cadera apunta hacia donde camina y la espalda deshace el giro

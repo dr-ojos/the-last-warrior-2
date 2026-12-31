@@ -4,7 +4,7 @@
 #   sh taller.sh personaje <nombre> [...]     cuerpo, esqueleto y animaciones (blender/scripts/personaje.py)
 #   sh taller.sh arena <nombre> [...]         arena de combate (blender/scripts/arena.py)
 #   sh taller.sh arma <nombre> [...]          katana, gemela, mandoble, lanza o hacha (blender/scripts/arma.py)
-#   sh taller.sh armadura <nombre> [...]      armadura a medida del cuerpo; --diseno ronin, shinobi, kitsune, kurogane, rai, xiake, errante, ren o kira (blender/scripts/armadura.py)
+#   sh taller.sh armadura <nombre> [...]      armadura a medida del cuerpo; --diseno ronin, shinobi, kitsune, kurogane, rai, xiake, errante, ren, kira, derkinig o verdugo (blender/scripts/armadura.py)
 #   sh taller.sh maniquies                    maniquíes de prueba y lo que necesita el creador de personajes
 #   sh taller.sh creador [nombre]             sin nombre abre el creador en el navegador; con nombre hace en Blender salida/fichas/<nombre>.json y su copia para el juego
 #   sh taller.sh movimientos <nombre> [estilo]   reposo, guardia, carrera y golpes de un estilo sobre ese personaje, en .glb y .fbx; estilos: espada, mandoble, dobles, lanza, hacha o marcial

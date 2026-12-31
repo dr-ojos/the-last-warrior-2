@@ -1,5 +1,6 @@
 // Lo que comparten las posturas de Ronin, Ren y Kira: empuñar a dos manos, girar la hoja con el pecho, pasar un golpe a la otra mano
 // y tomar las piernas de una patada que ya existe. Los ejes son los de marcial.ts.
+import { Quaternion, type AnimationClip } from 'three';
 import { CLAVES, type Clave, type Tres } from './marcial.ts';
 
 const RAD = Math.PI / 180;
@@ -28,3 +29,11 @@ export function desdePecho(t: number, cad: NonNullable<Clave['cad']>, pecho: Tre
   return { t, cad, pecho, ...(d && { md: lado(d, -1) }), ...(i && { mi: lado(i, 1) }), ...mas };
 }
 export const PIES = RESTO;
+/** En una vuelta entera la cabeza suelta al rival y lo vuelve a buscar de golpe. Aquí se reparte ese latigazo entre los fotogramas vecinos. */
+export function sosiega(clips: AnimationClip[], huesos = /^(head|neck_01)\.quaternion$/, radio = 4) {
+  const q = new Quaternion(), s = new Quaternion();
+  for (const c of clips) for (const t of c.tracks) if (huesos.test(t.name)) {
+    const de = t.values.slice(), n = de.length / 4; for (let f = 1; f < n - 1; f++) { s.fromArray(de, f * 4); let peso = 1; const r = Math.min(radio, f, n - 1 - f); for (let k = 1; k <= r; k++) for (const j of [f - k, f + k]) { const w = Math.exp(-k * k / (radio * radio * .4)); s.slerp(q.fromArray(de, j * 4), w / (peso += w)); } s.toArray(t.values, f * 4); }
+  }
+  return clips;
+}

@@ -7,6 +7,7 @@ import { deCapitana } from '../src/combate/capitana-golpes.ts';
 import { Movimientos } from '../src/combate/cuerpo.ts';
 import { marciales } from '../src/combate/marcial.ts';
 import { reposos } from '../src/combate/reposos.ts';
+import { deVerdugo } from '../src/combate/verdugo-golpes.ts';
 import { deErrante } from '../src/combate/errante-golpes.ts';
 import { deKira } from '../src/combate/kira-golpes.ts';
 import { deRai } from '../src/combate/rai-golpes.ts';
@@ -23,7 +24,7 @@ export async function delCreador(n) {
 }
 const SUYO = { rai: deRai, xiake: deXiake, errante: deErrante, ren: deRen, kira: deKira, capitana: deCapitana };
 export async function heroes() {
-  const g = await abre('guerrero'), k = await abre('duelista'), l = await delCreador('capitana'), comunes = [...g.clips, ...reposos(g.scene, g.animations)], hechos = {};
+  const g = await abre('guerrero'), k = await abre('duelista'), l = await delCreador('capitana'), v = await abre('coloso'), comunes = [...g.clips, ...reposos(g.scene, g.animations)], hechos = {};
   /** `tipo` → sus animaciones y el cuerpo que las lleva */
-  return tipo => { const q = SUYO[tipo] || esEstilo(tipo) ? tipo : 'otros'; if (esEstilo(tipo)) return hechos[q] ??= (() => { const { clips, asta } = deEstilo(tipo, l.scene, l.clips); return { escena: l.scene, m: new Movimientos(clone(l.scene), clips), asta }; })(); return hechos[q] ??= (() => { const { scene } = q === 'kira' ? k : q === 'capitana' ? l : g, clips = q === 'kira' ? k.clips : q === 'capitana' ? l.clips : comunes; return { escena: scene, m: new Movimientos(clone(scene), SUYO[q] ? SUYO[q](scene, clips).clips : clips) }; })(); };
+  return tipo => { if (tipo === 'verdugo') return hechos.verdugo ??= (() => { const { clips, asta } = deVerdugo(v.scene, v.clips); return { escena: v.scene, m: new Movimientos(clone(v.scene), clips), asta }; })(); const q = SUYO[tipo] || esEstilo(tipo) ? tipo : 'otros'; if (esEstilo(tipo)) return hechos[q] ??= (() => { const { clips, asta } = deEstilo(tipo, l.scene, l.clips); return { escena: l.scene, m: new Movimientos(clone(l.scene), clips), asta }; })(); return hechos[q] ??= (() => { const { scene } = q === 'kira' ? k : q === 'capitana' ? l : g, clips = q === 'kira' ? k.clips : q === 'capitana' ? l.clips : comunes; return { escena: scene, m: new Movimientos(clone(scene), SUYO[q] ? SUYO[q](scene, clips).clips : clips) }; })(); };
 }

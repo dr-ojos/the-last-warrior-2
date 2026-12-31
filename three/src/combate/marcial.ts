@@ -11,7 +11,7 @@ export type Tres = [number, number, number];
 interface Mano { c?: Tres; m?: Tres; /** hacia dónde apunta el codo, en los mismos ejes */ codo?: Tres; /** 0, pulgar arriba; 90, palma abajo */ giro?: number; /** hacia dónde sale la hoja que lleva esa mano, en los ejes del personaje; sin ella, la muñeca sigue al antebrazo */ hoja?: Tres; /** grados que se dobla la muñeca hacia el dorso, para golpear con la palma */ palma?: number; /** solo la izquierda de un arma larga: 1, cogida al asta; 0, suelta */ ase?: number }
 /** `s`: pie en el suelo: sitio de la bola del pie (x, z), hacia dónde apunta y cuánto levanta el talón. `k` y `m`: en el aire, tobillo desde la cadera, en los ejes de la pelvis o del personaje. */
 interface Pata { s?: [number, number, number, number]; k?: Tres; m?: Tres; /** hacia dónde apunta la rodilla, en los ejes de la pelvis */ rod?: Tres; /** 0, pie en ángulo recto; positivo, empeine estirado */ flex?: number }
-export interface Clave { t: number; /** x, y, z, giro, inclinación, ladeo */ cad?: [number, number, number, number, number, number]; /** giro, inclinación, ladeo */ pecho?: Tres; mi?: Mano; md?: Mano; pi?: Pata; pd?: Pata;
+export interface Clave { t: number; /** x, y, z, giro, inclinación, ladeo */ cad?: [number, number, number, number, number, number]; /** giro, inclinación, ladeo */ pecho?: Tres; /** grados que la cabeza se agacha además de lo que le toca: para embestir con los cuernos o rugir */ cabeza?: number; /** cuánto abre los dedos la izquierda, de 0 (puño) a 1 */ garra?: number; mi?: Mano; md?: Mano; pi?: Pata; pd?: Pata;
   /** solo con escudo (escudo.ts): hacia dónde mira y hacia dónde queda su cabecera, en los ejes del personaje */ cara?: Tres; alza?: Tres }
 
 // La guardia: los pies pisan donde los deja la postura de reposo con espada, para entrar y salir sin resbalar.
@@ -152,7 +152,7 @@ export function marciales(cuerpo: THREE.Object3D, clips: THREE.AnimationClip[], 
   // reposo de cada hueso en el espacio del personaje
   const rq: THREE.Quaternion[] = [], rp: THREE.Vector3[] = [];
   huesos.forEach(h => { const q = new Q(), p = new V(), k = piel!.skeleton.bones.findIndex(b => b.name === h.name); piel!.skeleton.boneInverses[k].clone().invert().premultiply(piel!.bindMatrix).decompose(p, q, s); rq.push(q); rp.push(p); });
-  const local = huesos.map((_, i) => padre[i] < 0 ? rq[i].clone() : rq[padre[i]].clone().invert().multiply(rq[i])), sitio = huesos.map((_, i) => padre[i] < 0 ? rp[i].clone() : rp[i].clone().sub(rp[padre[i]]).applyQuaternion(rq[padre[i]].clone().invert()));
+  const local = huesos.map((_, i) => padre[i] < 0 ? rq[i].clone() : rq[padre[i]].clone().invert().multiply(rq[i])), sitio = huesos.map((_, i) => padre[i] < 0 ? rp[i].clone() : rp[i].clone().sub(rp[padre[i]]).applyQuaternion(rq[padre[i]].clone().invert())), abiertos = local.map(q => q.clone());
   // puños: el izquierdo de un puñetazo y el derecho empuñando la espada
   const mez = new THREE.AnimationMixer(cuerpo); for (const [clip, t, lado] of [['Punch_Jab', .2, '_l'], ['Sword_Idle', .2, '_r']] as const) { mez.stopAllAction(); mez.clipAction(clips.find(c => c.name === clip)!).reset().play(); mez.setTime(t); huesos.forEach((h, i) => { if (DEDOS.test(h.name) && h.name.endsWith(lado)) local[i].copy(h.quaternion); }); } mez.stopAllAction(); mez.uncacheRoot(cuerpo);
   const enD = asidero(I, padre, sitio, local, 'r'), enI = asidero(I, padre, sitio, local, 'l'); if (manos) { manos.d = enD; manos.i = enI; }
@@ -193,7 +193,7 @@ export function marciales(cuerpo: THREE.Object3D, clips: THREE.AnimationClip[], 
       const c = [0, 1, 2, 3, 4, 5].map(k => en(t, q => q.cad[k])), Rp = gira(c[3], c[4], c[5]), P = [0, 1, 2].map(k => en(t, q => q.pecho[k])), Rt = gira(P[0], P[1], P[2]), Yp = new Q().setFromAxisAngle(ARRIBA, c[3] * RAD);
       pon(I.pelvis, Rp); wp[I.pelvis].set(c[0] * talla, c[1] * talla, c[2] * talla); ([['spine_01', .28], ['spine_02', .62], ['spine_03', 1]] as const).forEach(([h, k]) => { ve(I[h]); pon(I[h], Rp.clone().slerp(Rt, k)); });
       const vueltas = Math.round(P[1] / 360) * 360, dobla = P[1] - vueltas, cabeceo = vueltas + dobla * (.25 + .75 * suave(Math.abs(dobla), 60, 120));      // la cabeza se queda a plomo, salvo en un mortal
-      let gc = -P[0] % 360; gc = gc > 180 ? gc - 360 : gc < -180 ? gc + 360 : gc; const mira = Math.max(-68, Math.min(68, gc)) * (1 - suave(Math.abs(gc), 115, 175)), Rc = gira(P[0] + mira, cabeceo, P[2] * .35); ve(I.neck_01); pon(I.neck_01, Rt.clone().slerp(Rc, .45)); ve(I.head); pon(I.head, Rc);
+      let gc = -P[0] % 360; gc = gc > 180 ? gc - 360 : gc < -180 ? gc + 360 : gc; const mira = Math.max(-68, Math.min(68, gc)) * (1 - suave(Math.abs(gc), 115, 175)), Rc = gira(P[0] + mira, cabeceo + (llenas.some(q => q.cabeza) ? en(t, q => q.cabeza ?? 0) : 0), P[2] * .35); ve(I.neck_01); pon(I.neck_01, Rt.clone().slerp(Rc, .45)); ve(I.head); pon(I.head, Rc);
       // brazos: la clavícula acompaña a la mano cuando va lejos
       const O = HOMBROS.clone().sub(rp[I.spine_03]).applyQuaternion(Rt).add(wp[I.spine_03]);
       (['mi', 'md'] as const).forEach((cual, k) => {
@@ -236,7 +236,7 @@ export function marciales(cuerpo: THREE.Object3D, clips: THREE.AnimationClip[], 
         pon(b, gira(rumbo, 0, 0).slerp(Ra, aire));      // apoyado, los dedos siguen planos aunque suba el talón
         const hondo = Math.max(rp[b].y - wp[b].y, .055 - wp[m.C].y); if (hondo < .002) break; meta.y += hondo; }
       });
-      huesos.forEach((_, i) => { if (!hecho.has(i)) { if (padre[i] < 0) return; wq[i].multiplyQuaternions(wq[padre[i]], local[i]); } (padre[i] < 0 ? wq[i].clone() : wq[padre[i]].clone().invert().multiply(wq[i])).normalize().toArray(giros[i], f * 4); });
+      const abre = llenas.some(q => q.garra) ? en(t, q => q.garra ?? 0) : 0; huesos.forEach((h, i) => { if (!hecho.has(i)) { if (padre[i] < 0) return; if (abre && DEDOS.test(h.name) && h.name.endsWith('_l')) wq[i].copy(wq[padre[i]]).multiply(local[i].clone().slerp(abiertos[i], abre)); else wq[i].multiplyQuaternions(wq[padre[i]], local[i]); } (padre[i] < 0 ? wq[i].clone() : wq[padre[i]].clone().invert().multiply(wq[i])).normalize().toArray(giros[i], f * 4); });
       if (escudo) { const z = vec(t, q => v(q.cara).normalize()).normalize(), x = new V().crossVectors(vec(t, q => v(q.alza ?? [0, 1, 0])), z).normalize(); wq[I.spine_03].clone().invert().multiply(new Q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(x, new V().crossVectors(z, x), z))).toArray(escudo, f * 4); }
       wp[I.pelvis].clone().sub(rp[padre[I.pelvis]]).applyQuaternion(rq[padre[I.pelvis]].clone().invert()).toArray(pelvis, f * 3);
     };

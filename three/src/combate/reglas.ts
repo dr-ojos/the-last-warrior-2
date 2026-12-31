@@ -5,7 +5,7 @@ import { DATOS, ESTILOS, esEstilo, porEstilo, type Estilo, type Final } from './
 
 /** con qué se pega, si no es con la espada */
 export type Arma = 'puno_l' | 'puno_r' | 'pie_l' | 'pie_r' | 'escudo';
-export interface Golpe { desde: number; hasta: number; alcance: number; /** medio arco, en radianes */ arco: number; dano: number; empuje: number; fuerte?: boolean; con?: Arma; /** va derecho al blanco: su estela se enrosca en lugar de barrer */ recto?: boolean; /** entra por debajo de la guardia */ bajo?: boolean; /** quien lleva dos hojas corta con la izquierda, o con las dos */ hoja?: 'izq' | 'dos' }
+export interface Golpe { desde: number; hasta: number; alcance: number; /** medio arco, en radianes */ arco: number; dano: number; empuje: number; fuerte?: boolean; con?: Arma; /** va derecho al blanco: su estela se enrosca en lugar de barrer */ recto?: boolean; /** entra por debajo de la guardia */ bajo?: boolean; /** la llama que corre por el suelo desde donde dio el golpe: avanza hasta su alcance entre `desde` y `hasta` */ fuego?: boolean; /** quien lleva dos hojas corta con la izquierda, o con las dos */ hoja?: 'izq' | 'dos' }
 /** Los cinco botones de ataque. */
 export type Boton = 'ligero' | 'fuerte' | 'arma' | 'puno' | 'pie' | 'tecnica';
 export interface Ataque {
@@ -21,7 +21,7 @@ export interface Ataque {
   /** El compás del golpe: [segundos desde que empieza, instante de la animación]. Se carga despacio, corta de golpe, aguanta el remate y se recoge. */
   curva: [number, number][];
   /** la hoja da en el suelo: [instante de la animación, metros por delante, metros a la izquierda, fuerza] */
-  suelo?: [number, number, number, number];
+  suelo?: [number, number, number, number]; /** los demás sitios en que da, si son varios */ suelos?: [number, number, number, number][];
   /** golpe rojo: ni se para ni se corta, solo se esquiva */
   rojo?: boolean;
   /** segundos en que despega, llega arriba, empieza a caer y toca suelo, y metros que sube */
@@ -39,14 +39,14 @@ export const INICIA: Record<Boton, string> = { ligero: 'ligero1', fuerte: 'fuert
 /** Con quién se juega. El guerrero lleva la armadura de ronin. */
 export type Heroe = 'guerrero' | 'rai' | 'xiake' | 'errante' | 'ren' | 'kira' | 'capitana' | Estilo;
 export const HEROES: Record<Heroe, { inicia: Record<Boton, string>; /** corriendo: con el tajo, y con puño, pie o técnica */ embiste: string; arrolla: string; salta: string; remate: [string, string]; guardia: string; /** parte del aguante que cuesta bloquear un golpe */ cubre: number;
-  /** quién arrolla también con el botón del puño */ puno: boolean }> = {
+  /** quién arrolla también con el botón del puño */ puno: boolean; /** contragolpe que se abre al parar o al esquivar por los pelos, con J, K o L */ replica?: string }> = {
   guerrero: { inicia: INICIA, embiste: 'embestida', arrolla: 'voladora', salta: 'caida', remate: ['remate1', 'remate2'], guardia: 'Sword_Block', cubre: 1.25, puno: false },
   rai: { inicia: { ligero: 'rai_tajo', fuerte: 'rai_mandoble', arma: 'rai_siega', puno: 'rai_embate', pie: 'rai_patada', tecnica: 'rai_vuelo' }, embiste: 'rai_lanza', arrolla: 'rai_carga', salta: 'rai_caida', remate: ['rai_remate1', 'rai_remate2'], guardia: 'Rai_Guardia', cubre: 1.1, puno: true },
   xiake: { inicia: { ligero: 'xia_nube', fuerte: 'xia_luna', arma: 'xia_junco', puno: 'xia_palma', pie: 'xia_grulla', tecnica: 'xia_escalera' }, embiste: 'xia_rafaga', arrolla: 'xia_vuelo', salta: 'xia_meteoro', remate: ['xia_remate1', 'xia_remate2'], guardia: 'Xia_Guardia', cubre: 1.35, puno: false },
   // Ronin, el errante: se llama así por dentro porque «ronin» es la armadura del Último Guerrero.
   errante: { inicia: { ligero: 'err_kesa', fuerte: 'err_monte', arma: 'err_raiz', puno: 'err_pomo', pie: 'err_empellon', tecnica: 'err_barre' }, embiste: 'err_iai', arrolla: 'err_embate', salta: 'err_caida', remate: ['err_remate1', 'err_remate2'], guardia: 'Err_Guardia', cubre: 1, puno: true },
-  ren: { inicia: { ligero: 'ren_colmillo', fuerte: 'ren_doble', arma: 'ren_siega', puno: 'ren_pomo', pie: 'ren_patada', tecnica: 'ren_tornado' }, embiste: 'ren_sombra', arrolla: 'ren_vuelo', salta: 'ren_caida', remate: ['ren_remate1', 'ren_remate2'], guardia: 'Ren_Guardia', cubre: 1.35, puno: false },
-  kira: { inicia: { ligero: 'kir_petalo', fuerte: 'kir_vals', arma: 'kir_cola', puno: 'kir_palma', pie: 'kir_patada', tecnica: 'kir_luna' }, embiste: 'kir_estela', arrolla: 'kir_vuelo', salta: 'kir_caida', remate: ['kir_remate1', 'kir_remate2'], guardia: 'Kir_Guardia', cubre: 1.25, puno: false },
+  ren: { inicia: { ligero: 'ren_colmillo', fuerte: 'ren_doble', arma: 'ren_siega', puno: 'ren_pomo', pie: 'ren_patada', tecnica: 'ren_tornado' }, embiste: 'ren_sombra', arrolla: 'ren_vuelo', salta: 'ren_caida', remate: ['ren_remate1', 'ren_remate2'], guardia: 'Ren_Guardia', cubre: 1.35, puno: false, replica: 'ren_replica' },
+  kira: { inicia: { ligero: 'kir_petalo', fuerte: 'kir_vals', arma: 'kir_cola', puno: 'kir_palma', pie: 'kir_patada', tecnica: 'kir_luna' }, embiste: 'kir_estela', arrolla: 'kir_vuelo', salta: 'kir_caida', remate: ['kir_remate1', 'kir_remate2'], guardia: 'Kir_Guardia', cubre: 1.25, puno: false, replica: 'kir_replica' },
   capitana: { inicia: { ligero: 'cap_orden', fuerte: 'cap_mandato', arma: 'cap_rasante', puno: 'cap_guantelete', pie: 'cap_bota', tecnica: 'cap_rodilla' }, embiste: 'cap_avance', arrolla: 'cap_carga', salta: 'cap_caida', remate: ['cap_remate1', 'cap_remate2'], guardia: 'Cap_Guardia', cubre: 1.1, puno: true },
   // Estilos de combate: los lleva cualquier personaje creado (estilos.ts).
   ...porEstilo(d => d.heroe)
@@ -103,6 +103,17 @@ export const ATAQUES: Record<string, Ataque> = {
   ariete: { clip: 'Shield_Dash', ini: 0, fin: 1.10, coste: 0, golpes: [{ ...m('puno_l', .075, .34, 1.55, .85, 16, 7, true), recto: true }], avance: [.035, .34, 4.6], curva: [[0, 0], [.64, .035], [.74, .10], [1.08, .36], [1.50, .66], [2.05, 1.10]] },
   coz: { clip: 'Marcial_Frontal', ini: 0, fin: .68, coste: 0, golpes: [{ ...m('pie_l', .23, .33, 1.7, .75, 11, 7.5, true), recto: true }], avance: [.03, .24, .7], curva: [[0, 0], [.32, .13], [.48, .24], [.57, .34], [.76, .46], [1.10, .68]] },
   yunque: { clip: 'Sword_Heavy_Combo', ini: 2.06, fin: 3.87, coste: 0, golpes: [g(2.59, 2.76, 2.6, 1.3, 31, 8, true)], rojo: true, avance: [2.34, 2.65, 2.6], suelo: [2.66, 1.9, 0, 1.5], curva: [[0, 2.06], [.50, 2.32], [1.04, 2.52], [1.16, 2.78], [1.70, 3.0], [2.60, 3.87]] },
+  // El Verdugo: martillo en llamas, garra y cuernos. Lento y durísimo; cada golpe se ve venir y ninguno conviene recibirlo. Solo sale en su duelo de prueba.
+  ver_siega: { clip: 'Ver_Siega', ini: 0, fin: 1.90, coste: 0, golpes: [g(.44, .56, 2.3, 1.45, 16, 2.6), g(1.03, 1.18, 2.35, 1.45, 21, 5.5, true)], avance: [.33, 1.10, 2.0], curva: [[0, 0], [.44, .22], [.70, .32], [.84, .45], [.95, .60], [1.20, .82], [1.42, .95], [1.55, 1.13], [1.72, 1.26], [2.10, 1.52], [2.55, 1.90]] },
+  ver_losa: { clip: 'Ver_Losa', ini: 0, fin: 1.30, coste: 0, golpes: [g(.46, .54, 2.3, .75, 30, 6, true)], avance: [.22, .50, 1.3], suelo: [.52, 1.55, 0, 1.3], curva: [[0, 0], [.42, .22], [.86, .36], [.97, .47], [1.04, .55], [1.50, .76], [1.85, .98], [2.25, 1.30]] },
+  ver_garra: { clip: 'Ver_Garra', ini: 0, fin: 1.60, coste: 0, golpes: [m('puno_l', .30, .44, 1.75, 1.15, 13, 1.4), g(.85, .95, 2.2, .95, 23, 5, true)], avance: [.24, .88, 1.7], suelo: [.94, 1.45, -.05, .9], curva: [[0, 0], [.30, .15], [.50, .25], [.62, .42], [.80, .54], [1.10, .69], [1.24, .80], [1.35, .95], [1.75, 1.14], [2.25, 1.60]] },
+  ver_cornada: { clip: 'Ver_Cornada', ini: 0, fin: 1.44, coste: 0, lejos: 5.6, golpes: [{ ...m('puno_l', .46, .74, 1.45, .95, 22, 8.5, true), recto: true }], avance: [.38, .64, 5.2], curva: [[0, 0], [.42, .22], [.86, .40], [.98, .46], [1.18, .62], [1.27, .74], [1.62, .93], [2.22, 1.44]] },
+  ver_salto: { clip: 'Ver_Salto', ini: 0, fin: 1.70, coste: 0, lejos: 7, golpes: [g(.83, .93, 2.3, 1.4, 27, 6.5, true)], salto: [.38, .80, 1.06, 1.34, 2.3], suelo: [.90, 1.55, 0, 1.6], curva: [[0, 0], [.38, .16], [.80, .46], [1.12, .70], [1.27, .80], [1.36, .92], [1.86, 1.12], [2.60, 1.70]] },
+  ver_juicio: { clip: 'Ver_Juicio', ini: 0, fin: 2.16, coste: 0, golpes: [g(1.12, 1.20, 2.5, 1.1, 32, 8, true), { ...g(1.20, 1.50, 5.4, .20, 20, 4, true), bajo: true, fuego: true }], rojo: true, avance: [.98, 1.18, 1.5], suelo: [1.18, 1.65, 0, 1.6], curva: [[0, 0], [.40, .28], [.78, .62], [1.24, .97], [1.34, 1.06], [1.42, 1.20], [1.86, 1.50], [2.30, 1.75], [3.0, 2.16]] },
+  // Solo furioso
+  ver_fragua: { clip: 'Ver_Fragua', ini: 0, fin: 2.50, coste: 0, golpes: [g(.45, .53, 2.2, .85, 17, 1.8), g(.93, 1.01, 2.2, .85, 17, 1.8), g(1.51, 1.59, 2.4, 1, 28, 7, true)], avance: [.34, 1.52, 2.6], suelo: [.50, 1.5, .1, .8], suelos: [[.98, 1.5, -.1, .8], [1.56, 1.6, 0, 1.5]], curva: [[0, 0], [.46, .27], [.66, .37], [.78, .50], [.92, .58], [1.16, .78], [1.32, .87], [1.43, .98], [1.56, 1.06], [1.88, 1.34], [2.08, 1.44], [2.19, 1.56], [2.62, 1.86], [3.30, 2.50]] },
+  ver_molino: { clip: 'Ver_Molino', ini: 0, fin: 1.62, coste: 0, golpes: [g(.38, .56, 2.35, 2.6, 17, 1.6), g(.69, .88, 2.4, 2.6, 24, 6.5, true)], avance: [.30, .86, 3.2], curva: [[0, 0], [.40, .15], [.70, .28], [.79, .37], [.96, .57], [1.16, .68], [1.24, .78], [1.38, .92], [1.70, 1.08], [2.40, 1.62]] },
+  ver_rugido: { clip: 'Ver_Rugido', ini: 0, fin: 1.62, coste: 0, lejos: 99, golpes: [{ ...g(.48, .62, 2.4, 3.2, 10, 9, true), bajo: true }], curva: [[0, 0], [.34, .20], [.70, .36], [.80, .52], [1.50, 1.05], [2.10, 1.62]] },
   // El especial (Ñ). Los lleva `dirige`: su daño llega todo junto al estallar, no con la hoja.
   ocaso: { clip: 'Sword_Dash', ini: 0, fin: .52, coste: 0, golpes: [g(.31, .50, 2, 1, 0, 0, true)], curva: [[0, 0], [.16, .12], [.90, .225], [.97, .34], [1.03, .52]] },
   cruce1: { clip: 'Sword_Dash', ini: .26, fin: .52, coste: 0, golpes: [g(.31, .50, 2, 1, 0, 0, true)], curva: [[0, .26], [.03, .34], [.09, .52]] },
@@ -193,25 +204,28 @@ export const ATAQUES: Record<string, Ataque> = {
   err_sentencia: { clip: 'Err_Sentencia', ini: 0, fin: 1.75, coste: 0, golpes: [g(.6, .73, 1, 1, 0, 0, true)], libre: 1.4, curva: [[0, 0], [.22, .22], [.66, .54], [.78, .66], [.88, .74], [1.3, 1.15], [1.9, 1.75]] },
 
   // Ren (las animaciones están en ren-golpes.ts). Dos hojas cortas: hay que pegarse al rival, a cambio de ser el más rápido.
-  ren_colmillo: { clip: 'Ren_Colmillo', ini: 0, fin: .72, coste: 6, golpes: [g(.2, .33, 1.8, 1.2, 12, 1.8)], enlace: .38, sigue: { arma: 'ren_siega', ligero: 'ren_garra', fuerte: 'ren_doble', puno: 'ren_pomo', pie: 'ren_patada', tecnica: 'ren_tornado' }, libre: .46, avance: [.08, .28, .7], curva: [[0, 0], [.15, .13], [.21, .2], [.29, .33], [.41, .44], [.58, .72]] },
-  ren_garra: { clip: 'Ren_Garra', ini: 0, fin: .74, coste: 6, golpes: [{ ...g(.19, .33, 1.8, 1.4, 12, 1.8), hoja: 'izq' }], enlace: .39, sigue: { arma: 'ren_siega', ligero: 'ren_tijera', fuerte: 'ren_doble', puno: 'ren_codo', pie: 'ren_talon', tecnica: 'ren_tornado' }, libre: .47, avance: [.08, .28, .6], curva: [[0, 0], [.14, .12], [.2, .19], [.28, .33], [.4, .45], [.6, .74]] },
-  ren_tijera: { clip: 'Ren_Tijera', ini: 0, fin: .92, coste: 11, golpes: [{ ...g(.27, .33, 2, .8, 11, .8), recto: true, hoja: 'dos' }, { ...g(.34, .41, 1.95, 1.3, 16, 4.8, true), hoja: 'dos' }], enlace: .6, sigue: { arma: 'ren_sombra', fuerte: 'ren_ascenso', puno: 'ren_quiebro', tecnica: 'ren_tornado' }, libre: .7, avance: [.14, .32, 1.3], curva: [[0, 0], [.22, .17], [.29, .26], [.36, .42], [.52, .51], [.86, .92]] },
-  ren_doble: { clip: 'Ren_Doble', ini: 0, fin: 1, coste: 13, golpes: [{ ...g(.37, .49, 1.95, 1.1, 26, 2.6), hoja: 'dos' }], enlace: .65, sigue: { arma: 'ren_siega', fuerte: 'ren_peonza', ligero: 'ren_garra', puno: 'ren_quiebro' }, libre: .69, avance: [.2, .42, .9], curva: [[0, 0], [.26, .22], [.37, .36], [.45, .49], [.61, .62], [.95, 1]] },
-  ren_peonza: { clip: 'Ren_Peonza', ini: 0, fin: .96, coste: 13, golpes: [{ ...g(.29, .375, 1.95, 2.2, 13, .8), hoja: 'izq' }, g(.385, .48, 1.95, 2.2, 15, 2.6)], enlace: .6, sigue: { fuerte: 'ren_guillotina', puno: 'ren_quiebro', pie: 'ren_talon' }, libre: .65, avance: [.12, .4, .9], curva: [[0, 0], [.18, .12], [.29, .28], [.38, .47], [.52, .6], [.86, .96]] },
-  ren_guillotina: { clip: 'Ren_Guillotina', ini: 0, fin: 1.5, coste: 20, golpes: [{ ...g(.2, .33, 1.85, 1.1, 15, 1.2), hoja: 'dos' }, { ...g(.72, .84, 2.1, 1.2, 44, 6.2, true), hoja: 'dos' }], libre: 1.14, avance: [.1, .76, 1.5], brinco: [.26, .77], suelo: [.835, 1, 0, 1.05], curva: [[0, 0], [.19, .15], [.27, .22], [.34, .34], [.6, .56], [.78, .71], [.87, .85], [1.18, 1.02], [1.66, 1.5]] },
-  ren_ascenso: { clip: 'Ren_Ascenso', ini: 0, fin: 1.12, coste: 19, golpes: [{ ...g(.25, .34, 1.8, 1.3, 13, 1), hoja: 'izq' }, { ...g(.4, .55, 1.9, 1.4, 28, 5.4, true), hoja: 'dos' }], libre: .88, avance: [.12, .5, 1.3], brinco: [.36, .76], curva: [[0, 0], [.18, .14], [.26, .23], [.32, .345], [.48, .41], [.55, .55], [.76, .76], [1.1, 1.12]] },
-  ren_sombra: { clip: 'Ren_Sombra', ini: 0, fin: 1.04, coste: 14, golpes: [{ ...g(.24, .37, 2, 1.4, 28, 5, true), hoja: 'dos' }], libre: .66, avance: [.04, .36, 4.1], curva: [[0, 0], [.12, .12], [.21, .23], [.3, .37], [.52, .54], [.98, 1.04]] },
-  ren_siega: { clip: 'Ren_Siega', ini: 0, fin: .86, coste: 11, golpes: [{ ...g(.22, .36, 1.85, 1.4, 18, 2.2, true), bajo: true, hoja: 'dos' }], enlace: .54, sigue: { arma: 'ren_sombra', ligero: 'ren_colmillo', fuerte: 'ren_doble', puno: 'ren_codo', pie: 'ren_talon', tecnica: 'ren_tornado' }, libre: .6, avance: [.08, .3, .7], curva: [[0, 0], [.18, .15], [.25, .22], [.33, .36], [.47, .5], [.76, .86]] },
-  ren_pomo: { clip: 'Ren_Pomo', ini: 0, fin: .62, coste: 4, golpes: [{ ...m('puno_l', .11, .22, 1.35, .85, 8, 1.6), recto: true }], enlace: .32, sigue: { arma: 'ren_siega', puno: 'ren_codo', ligero: 'ren_colmillo', fuerte: 'ren_doble', pie: 'ren_patada', tecnica: 'ren_tornado' }, libre: .41, avance: [.05, .2, .5], curva: [[0, 0], [.09, .07], [.15, .14], [.21, .22], [.32, .4], [.5, .62]] },
-  ren_codo: { clip: 'Ren_Codo', ini: 0, fin: .72, coste: 5, golpes: [m('puno_r', .16, .3, 1.35, 1.1, 11, 1.8)], enlace: .39, sigue: { arma: 'ren_siega', puno: 'ren_quiebro', ligero: 'ren_colmillo', fuerte: 'ren_doble', pie: 'ren_talon', tecnica: 'ren_tornado' }, libre: .48, avance: [.08, .26, .5], curva: [[0, 0], [.12, .1], [.18, .17], [.25, .3], [.37, .46], [.57, .72]] },
-  ren_quiebro: { clip: 'Ren_Quiebro', ini: 0, fin: .98, coste: 11, golpes: [{ ...m('puno_r', .29, .39, 1.6, 1, 26, 6.6, true), recto: true }], enlace: .64, sigue: { arma: 'ren_sombra' }, libre: .72, avance: [.18, .36, 1], curva: [[0, 0], [.21, .2], [.28, .29], [.35, .39], [.55, .59], [.88, .98]] },
+  ren_colmillo: { clip: 'Ren_Colmillo', ini: 0, fin: .9, coste: 6, golpes: [g(.2, .33, 1.8, 1.2, 12, 1.8)], enlace: .38, sigue: { arma: 'ren_siega', ligero: 'ren_garra', fuerte: 'ren_doble', puno: 'ren_pomo', pie: 'ren_patada', tecnica: 'ren_tornado' }, libre: .46, avance: [.08, .28, .7], curva: [[0, 0], [.15, .13], [.21, .2], [.29, .33], [.41, .44], [.6, .66], [.86, .9]] },
+  ren_garra: { clip: 'Ren_Garra', ini: 0, fin: .92, coste: 6, golpes: [{ ...g(.18, .33, 1.8, 1.4, 12, 1.8), hoja: 'izq' }], enlace: .39, sigue: { arma: 'ren_siega', ligero: 'ren_rueca', fuerte: 'ren_doble', puno: 'ren_codo', pie: 'ren_talon', tecnica: 'ren_tornado' }, libre: .47, avance: [.08, .28, .6], curva: [[0, 0], [.14, .12], [.2, .19], [.28, .33], [.4, .45], [.6, .68], [.88, .92]] },
+  ren_rueca: { clip: 'Ren_Rueca', ini: 0, fin: 1.1, coste: 8, golpes: [g(.11, .2, 1.85, 1.2, 6, .4), { ...g(.24, .32, 1.85, 1.2, 6, .4), hoja: 'izq' }, g(.42, .52, 1.9, 1.4, 7, 1.6)], enlace: .59, sigue: { arma: 'ren_siega', ligero: 'ren_tijera', fuerte: 'ren_peonza', puno: 'ren_codo', pie: 'ren_talon', tecnica: 'ren_tornado' }, libre: .66, avance: [.08, .46, 1], curva: [[0, 0], [.11, .1], [.15, .2], [.21, .235], [.26, .325], [.35, .41], [.41, .52], [.55, .64], [.79, .88], [1.03, 1.1]] },
+  ren_tijera: { clip: 'Ren_Tijera', ini: 0, fin: 1.08, coste: 11, golpes: [{ ...g(.27, .33, 2, .8, 11, .8), recto: true, hoja: 'dos' }, { ...g(.34, .41, 1.95, 1.3, 16, 4.8, true), hoja: 'dos' }], enlace: .6, sigue: { arma: 'ren_sombra', fuerte: 'ren_ascenso', puno: 'ren_quiebro', tecnica: 'ren_tornado' }, libre: .7, avance: [.16, .33, 1.4], curva: [[0, 0], [.22, .18], [.29, .26], [.36, .42], [.52, .52], [.78, .78], [1.06, 1.08]] },
+  ren_doble: { clip: 'Ren_Doble', ini: 0, fin: 1.12, coste: 13, golpes: [{ ...g(.37, .49, 1.95, 1.1, 26, 2.6), hoja: 'dos' }], enlace: .65, sigue: { arma: 'ren_siega', fuerte: 'ren_peonza', ligero: 'ren_garra', puno: 'ren_quiebro' }, libre: .69, avance: [.2, .42, .9], curva: [[0, 0], [.26, .22], [.37, .36], [.45, .49], [.61, .63], [.84, .88], [1.08, 1.12]] },
+  ren_peonza: { clip: 'Ren_Peonza', ini: 0, fin: 1.12, coste: 13, golpes: [{ ...g(.25, .345, 1.95, 2.2, 13, .8), hoja: 'izq' }, g(.40, .54, 1.95, 2.2, 15, 2.6)], enlace: .62, sigue: { fuerte: 'ren_guillotina', puno: 'ren_quiebro', pie: 'ren_talon' }, libre: .68, avance: [.1, .46, .9], curva: [[0, 0], [.18, .14], [.25, .25], [.31, .345], [.365, .385], [.435, .54], [.56, .64], [.8, .88], [1.04, 1.12]] },
+  ren_guillotina: { clip: 'Ren_Guillotina', ini: 0, fin: 1.54, coste: 20, golpes: [{ ...g(.2, .33, 1.85, 1.1, 15, 1.2), hoja: 'dos' }, { ...g(.72, .84, 2.1, 1.2, 44, 6.2, true), hoja: 'dos' }], libre: 1.14, avance: [.1, .76, 1.5], brinco: [.26, .77], suelo: [.835, 1, 0, 1.05], curva: [[0, 0], [.19, .15], [.27, .22], [.34, .34], [.6, .56], [.78, .71], [.87, .85], [1.18, 1.02], [1.7, 1.54]] },
+  ren_ascenso: { clip: 'Ren_Ascenso', ini: 0, fin: 1.22, coste: 19, golpes: [{ ...g(.24, .34, 1.8, 1.3, 13, 1), hoja: 'izq' }, { ...g(.4, .55, 1.9, 1.4, 28, 5.4, true), hoja: 'dos' }], libre: .9, avance: [.12, .5, 1.3], brinco: [.42, .76], curva: [[0, 0], [.18, .14], [.26, .23], [.32, .345], [.48, .41], [.57, .55], [.76, .76], [.94, .92], [1.2, 1.22]] },
+  ren_sombra: { clip: 'Ren_Sombra', ini: 0, fin: 1.1, coste: 14, golpes: [{ ...g(.24, .37, 2, 1.4, 28, 5, true), hoja: 'dos' }], libre: .66, avance: [.04, .36, 4.1], curva: [[0, 0], [.12, .12], [.21, .23], [.3, .37], [.52, .54], [1.04, 1.1]] },
+  ren_siega: { clip: 'Ren_Siega', ini: 0, fin: .94, coste: 11, golpes: [{ ...g(.22, .36, 1.85, 1.4, 18, 2.2, true), bajo: true, hoja: 'dos' }], enlace: .54, sigue: { arma: 'ren_sombra', ligero: 'ren_garra', fuerte: 'ren_doble', puno: 'ren_codo', pie: 'ren_talon', tecnica: 'ren_tornado' }, libre: .6, avance: [.08, .3, .7], curva: [[0, 0], [.18, .15], [.25, .22], [.33, .36], [.47, .5], [.84, .94]] },
+  // Contraluz: solo después de parar o de esquivar por los pelos.
+  ren_replica: { clip: 'Ren_Replica', ini: 0, fin: 1.02, coste: 0, golpes: [{ ...g(.11, .2, 2.1, 1.5, 12, .4), hoja: 'izq' }, g(.23, .32, 2.1, 1.5, 19, 4, true)], enlace: .42, sigue: { arma: 'ren_siega', ligero: 'ren_garra', fuerte: 'ren_doble', puno: 'ren_codo', pie: 'ren_talon', tecnica: 'ren_tornado' }, libre: .54, avance: [.05, .28, 1.3], curva: [[0, 0], [.1, .09], [.18, .2], [.27, .32], [.48, .46], [.74, .7], [1.04, 1.02]] },
+  ren_pomo: { clip: 'Ren_Pomo', ini: 0, fin: .66, coste: 4, golpes: [{ ...m('puno_l', .11, .22, 1.35, .85, 8, 1.6), recto: true }], enlace: .32, sigue: { arma: 'ren_siega', puno: 'ren_codo', ligero: 'ren_colmillo', fuerte: 'ren_doble', pie: 'ren_patada', tecnica: 'ren_tornado' }, libre: .41, avance: [.05, .2, .5], curva: [[0, 0], [.09, .07], [.15, .14], [.21, .22], [.32, .4], [.54, .66]] },
+  ren_codo: { clip: 'Ren_Codo', ini: 0, fin: .8, coste: 5, golpes: [m('puno_r', .16, .3, 1.35, 1.1, 11, 1.8)], enlace: .39, sigue: { arma: 'ren_siega', puno: 'ren_quiebro', ligero: 'ren_garra', fuerte: 'ren_doble', pie: 'ren_talon', tecnica: 'ren_tornado' }, libre: .48, avance: [.08, .26, .6], curva: [[0, 0], [.12, .1], [.18, .17], [.25, .3], [.37, .46], [.64, .8]] },
+  ren_quiebro: { clip: 'Ren_Quiebro', ini: 0, fin: 1.04, coste: 11, golpes: [{ ...m('puno_r', .29, .39, 1.6, 1, 26, 6.6, true), recto: true }], enlace: .64, sigue: { arma: 'ren_sombra' }, libre: .72, avance: [.18, .36, 1.1], curva: [[0, 0], [.21, .2], [.28, .29], [.35, .39], [.55, .59], [.96, 1.04]] },
   ren_patada: { clip: 'Ren_Patada', ini: 0, fin: .68, coste: 7, golpes: [{ ...m('pie_l', .23, .33, 1.65, .75, 13, 3.2), recto: true }], enlace: .43, sigue: { arma: 'ren_siega', pie: 'ren_talon', puno: 'ren_codo', tecnica: 'ren_tornado', ligero: 'ren_colmillo', fuerte: 'ren_doble' }, libre: .51, avance: [.03, .25, .5], curva: [[0, 0], [.14, .13], [.21, .26], [.3, .34], [.42, .46], [.6, .68]] },
   ren_talon: { clip: 'Ren_Talon', ini: 0, fin: .9, coste: 12, golpes: [m('pie_l', .39, .5, 1.75, 1.5, 27, 4.8, true)], enlace: .62, sigue: { arma: 'ren_siega', puno: 'ren_quiebro', tecnica: 'ren_tornado' }, libre: .7, avance: [.05, .34, .6], curva: [[0, 0], [.18, .13], [.32, .3], [.39, .44], [.48, .53], [.62, .7], [.82, .9]] },
   ren_tornado: { clip: 'Ren_Tornado', ini: 0, fin: 1.18, coste: 22, golpes: [m('pie_r', .575, .69, 1.8, 2.2, 34, 6, true)], libre: .94, avance: [.18, .6, 1.3], brinco: [.27, .82], curva: [[0, 0], [.18, .13], [.33, .3], [.5, .5], [.57, .65], [.65, .72], [.78, .84], [.92, .96], [1.16, 1.18]] },
   ren_vuelo: { clip: 'Marcial_Voladora', ini: 0, fin: 1.1, coste: 19, golpes: [{ ...m('pie_r', .3, .54, 1.7, .9, 28, 6.6, true), recto: true }], libre: .82, avance: [.06, .5, 4], brinco: [.14, .72], curva: [[0, 0], [.13, .11], [.24, .23], [.3, .36], [.46, .52], [.6, .66], [.74, .78], [1.02, 1.1]] },
   ren_caida: { clip: 'Ren_Caida', ini: 0, fin: 1.7, coste: 40, golpes: [{ ...g(.78, .92, 1.85, 1.6, 33, 5.4, true), hoja: 'dos' }], libre: 1.24, salto: [.12, .46, .74, 1.02, 2.6], suelo: [.895, .65, 0, 1.3], curva: [[0, 0], [.12, .14], [.46, .46], [.8, .68], [.95, .78], [1.03, .91], [1.36, 1.12], [1.88, 1.7]] },
   ren_remate1: { clip: 'Ren_Colmillo', ini: 0, fin: .47, coste: 0, golpes: [g(.2, .33, 2.6, 3, 0, 0, true)], curva: [[0, 0], [.13, .12], [.21, .19], [.29, .34], [.4, .47]] },
-  ren_remate2: { clip: 'Ren_Peonza', ini: 0, fin: .96, coste: 0, golpes: [{ ...g(.29, .48, 2.6, 3, 0, 0, true), hoja: 'dos' }], libre: .74, avance: [.12, .4, .5], curva: [[0, 0], [.14, .14], [.24, .28], [.33, .47], [.58, .6], [1.02, .96]] },
+  ren_remate2: { clip: 'Ren_Peonza', ini: 0, fin: 1.12, coste: 0, golpes: [{ ...g(.25, .54, 2.6, 3, 0, 0, true), hoja: 'dos' }], libre: .8, avance: [.12, .46, .5], curva: [[0, 0], [.14, .14], [.23, .28], [.33, .5], [.58, .66], [1.02, 1.12]] },
   // Mutilación: se le despega la sombra, cruza a los rivales dejándola en cada corte, sube en vertical y cae.
   ren_umbral: { clip: 'Ren_Umbral', ini: 0, fin: 1.1, coste: 0, golpes: [g(.68, .82, 1, 1, 0, 0, true)], curva: [[0, 0], [.26, .3], [.64, .62], [.76, .82], [1.1, 1.1]] },
   ren_paso1: { clip: 'Ren_Paso', ini: 0, fin: .22, coste: 0, golpes: [{ ...g(.03, .16, 1, 1, 0, 0, true), hoja: 'dos' }], curva: [[0, 0], [.05, .08], [.16, .22]] },
@@ -219,24 +233,27 @@ export const ATAQUES: Record<string, Ataque> = {
   ren_juicio: { clip: 'Ren_Caida', ini: .14, fin: 1.7, coste: 0, golpes: [{ ...g(.8, .92, 1, 1, 0, 0, true), hoja: 'dos' }], libre: 1.42, curva: [[0, .14], [.36, .46], [.66, .68], [.78, .8], [.86, .91], [1.22, 1.12], [1.8, 1.7]] },
 
   // Kira (las animaciones están en kira-golpes.ts). Un sable y casi todo giros: golpes de arco ancho que la llevan al siguiente.
-  kir_petalo: { clip: 'Kir_Petalo', ini: 0, fin: .72, coste: 7, golpes: [g(.2, .33, 2, 1.4, 13, 2)], enlace: .4, sigue: { arma: 'kir_cola', ligero: 'kir_brisa', fuerte: 'kir_vals', puno: 'kir_palma', pie: 'kir_patada', tecnica: 'kir_luna' }, libre: .48, avance: [.08, .28, .6], curva: [[0, 0], [.15, .13], [.21, .2], [.29, .33], [.41, .44], [.62, .72]] },
-  kir_brisa: { clip: 'Kir_Brisa', ini: 0, fin: .74, coste: 7, golpes: [g(.19, .33, 2, 1.3, 13, 2)], enlace: .41, sigue: { arma: 'kir_cola', ligero: 'kir_aguijon', fuerte: 'kir_vals', puno: 'kir_codo', pie: 'kir_giro', tecnica: 'kir_luna' }, libre: .49, avance: [.08, .28, .5], curva: [[0, 0], [.15, .12], [.21, .19], [.29, .33], [.42, .45], [.64, .74]] },
-  kir_aguijon: { clip: 'Kir_Aguijon', ini: 0, fin: .92, coste: 11, golpes: [{ ...g(.27, .4, 2.3, .7, 25, 4.6, true), recto: true }], enlace: .62, sigue: { arma: 'kir_estela', puno: 'kir_reves', tecnica: 'kir_luna' }, libre: .72, avance: [.14, .32, 1.4], curva: [[0, 0], [.24, .17], [.3, .26], [.35, .35], [.52, .46], [.88, .92]] },
-  kir_vals: { clip: 'Kir_Vals', ini: 0, fin: 1, coste: 13, golpes: [g(.38, .5, 2.1, 1.9, 25, 2.6)], enlace: .66, sigue: { arma: 'kir_cola', fuerte: 'kir_torbellino', ligero: 'kir_brisa', puno: 'kir_reves' }, libre: .7, avance: [.16, .44, .8], curva: [[0, 0], [.26, .2], [.37, .36], [.45, .5], [.61, .62], [.95, 1]] },
-  kir_torbellino: { clip: 'Kir_Torbellino', ini: 0, fin: .96, coste: 14, golpes: [g(.28, .47, 2.1, 2.4, 27, 2.8)], enlace: .64, sigue: { fuerte: 'kir_eclipse', puno: 'kir_reves', pie: 'kir_giro' }, libre: .68, avance: [.12, .44, .9], brinco: [.14, .56], curva: [[0, 0], [.18, .12], [.29, .26], [.4, .47], [.55, .6], [.88, .96]] },
-  kir_eclipse: { clip: 'Kir_Eclipse', ini: 0, fin: 1.5, coste: 20, golpes: [g(.2, .33, 1.95, 1.1, 16, 1.2), g(.72, .84, 2.2, 1.2, 43, 6.4, true)], libre: 1.14, avance: [.1, .76, 1.4], brinco: [.26, .77], suelo: [.835, 1.45, 0, 1.1], curva: [[0, 0], [.19, .15], [.27, .22], [.34, .34], [.6, .56], [.78, .71], [.87, .85], [1.18, 1.02], [1.66, 1.5]] },
-  kir_estela: { clip: 'Kir_Estela', ini: 0, fin: 1.04, coste: 15, golpes: [g(.24, .37, 2.15, 1.4, 29, 5.4, true)], libre: .68, avance: [.04, .36, 3.9], curva: [[0, 0], [.13, .12], [.22, .23], [.31, .37], [.54, .54], [1, 1.04]] },
-  kir_cola: { clip: 'Kir_Cola', ini: 0, fin: .86, coste: 12, golpes: [{ ...g(.22, .36, 2, 1.5, 19, 2.4, true), bajo: true }], enlace: .55, sigue: { arma: 'kir_estela', ligero: 'kir_petalo', fuerte: 'kir_vals', puno: 'kir_codo', pie: 'kir_giro', tecnica: 'kir_luna' }, libre: .61, avance: [.08, .3, .5], curva: [[0, 0], [.18, .15], [.25, .22], [.33, .36], [.48, .5], [.78, .86]] },
-  kir_palma: { clip: 'Kir_Palma', ini: 0, fin: .62, coste: 4, golpes: [{ ...m('puno_l', .11, .22, 1.35, .85, 9, 2), recto: true }], enlace: .34, sigue: { arma: 'kir_cola', puno: 'kir_codo', ligero: 'kir_petalo', fuerte: 'kir_vals', pie: 'kir_patada', tecnica: 'kir_luna' }, libre: .43, avance: [.05, .22, .5], curva: [[0, 0], [.1, .07], [.16, .14], [.22, .22], [.34, .4], [.52, .62]] },
-  kir_codo: { clip: 'Kir_Codo', ini: 0, fin: .72, coste: 5, golpes: [m('puno_l', .16, .3, 1.35, 1.1, 11, 1.8)], enlace: .4, sigue: { arma: 'kir_cola', puno: 'kir_reves', ligero: 'kir_petalo', fuerte: 'kir_vals', pie: 'kir_giro', tecnica: 'kir_luna' }, libre: .49, avance: [.08, .28, .5], curva: [[0, 0], [.13, .1], [.19, .17], [.26, .3], [.38, .46], [.58, .72]] },
-  kir_reves: { clip: 'Kir_Reves', ini: 0, fin: .98, coste: 11, golpes: [m('puno_r', .29, .4, 1.65, 1.7, 26, 6, true)], enlace: .65, sigue: { arma: 'kir_estela' }, libre: .73, avance: [.16, .38, .9], curva: [[0, 0], [.21, .17], [.3, .29], [.37, .4], [.57, .6], [.9, .98]] },
+  kir_petalo: { clip: 'Kir_Petalo', ini: 0, fin: .92, coste: 7, golpes: [g(.2, .33, 2, 1.4, 13, 2)], enlace: .4, sigue: { arma: 'kir_cola', ligero: 'kir_brisa', fuerte: 'kir_vals', puno: 'kir_palma', pie: 'kir_patada', tecnica: 'kir_luna' }, libre: .48, avance: [.08, .28, .7], curva: [[0, 0], [.15, .13], [.21, .2], [.29, .33], [.41, .44], [.62, .66], [.9, .92]] },
+  kir_brisa: { clip: 'Kir_Brisa', ini: 0, fin: .94, coste: 7, golpes: [g(.19, .33, 2, 1.3, 13, 2)], enlace: .41, sigue: { arma: 'kir_cola', ligero: 'kir_rosa', fuerte: 'kir_vals', puno: 'kir_codo', pie: 'kir_giro', tecnica: 'kir_luna' }, libre: .49, avance: [.08, .28, .6], curva: [[0, 0], [.15, .12], [.21, .19], [.29, .33], [.42, .45], [.64, .68], [.92, .94]] },
+  kir_rosa: { clip: 'Kir_Rosa', ini: 0, fin: 1.16, coste: 9, golpes: [g(.14, .24, 2, 1.3, 8, .6), g(.43, .55, 2.1, 1.9, 14, 2.4)], enlace: .57, sigue: { arma: 'kir_cola', ligero: 'kir_aguijon', fuerte: 'kir_torbellino', puno: 'kir_reves', pie: 'kir_giro', tecnica: 'kir_luna' }, libre: .62, avance: [.08, .5, 1], curva: [[0, 0], [.12, .1], [.21, .24], [.34, .41], [.43, .55], [.56, .66], [.78, .9], [1.04, 1.16]] },
+  kir_aguijon: { clip: 'Kir_Aguijon', ini: 0, fin: 1.08, coste: 11, golpes: [{ ...g(.27, .4, 2.35, .7, 26, 4.8, true), recto: true }], enlace: .62, sigue: { arma: 'kir_estela', puno: 'kir_reves', tecnica: 'kir_luna' }, libre: .72, avance: [.2, .33, 1.5], curva: [[0, 0], [.13, .13], [.24, .21], [.29, .27], [.33, .35], [.53, .46], [.78, .76], [1.08, 1.08]] },
+  kir_vals: { clip: 'Kir_Vals', ini: 0, fin: 1.16, coste: 13, golpes: [g(.39, .5, 2.1, 1.9, 25, 2.6)], enlace: .66, sigue: { arma: 'kir_cola', fuerte: 'kir_torbellino', ligero: 'kir_brisa', puno: 'kir_reves' }, libre: .7, avance: [.16, .44, .9], curva: [[0, 0], [.21, .16], [.36, .36], [.44, .5], [.61, .64], [.84, .9], [1.08, 1.16]] },
+  kir_torbellino: { clip: 'Kir_Torbellino', ini: 0, fin: 1.22, coste: 14, golpes: [g(.27, .47, 2.1, 2.4, 27, 2.8)], enlace: .64, sigue: { fuerte: 'kir_eclipse', puno: 'kir_reves', pie: 'kir_giro' }, libre: .7, avance: [.12, .46, 1], brinco: [.17, .5], curva: [[0, 0], [.18, .13], [.28, .25], [.4, .47], [.55, .6], [.84, .92], [1.1, 1.22]] },
+  kir_eclipse: { clip: 'Kir_Eclipse', ini: 0, fin: 1.54, coste: 20, golpes: [g(.21, .33, 1.95, 1.1, 16, 1.2), g(.72, .84, 2.2, 1.2, 43, 6.4, true)], libre: 1.14, avance: [.1, .76, 1.4], brinco: [.26, .77], suelo: [.835, 1.45, 0, 1.1], curva: [[0, 0], [.21, .16], [.265, .21], [.34, .34], [.6, .56], [.78, .71], [.87, .85], [1.18, 1.02], [1.7, 1.54]] },
+  kir_estela: { clip: 'Kir_Estela', ini: 0, fin: 1.1, coste: 15, golpes: [g(.24, .37, 2.15, 1.4, 29, 5.4, true)], libre: .68, avance: [.04, .36, 3.9], curva: [[0, 0], [.13, .12], [.22, .23], [.31, .37], [.54, .54], [1.06, 1.1]] },
+  kir_cola: { clip: 'Kir_Cola', ini: 0, fin: .94, coste: 12, golpes: [{ ...g(.22, .36, 2, 1.5, 19, 2.4, true), bajo: true }], enlace: .55, sigue: { arma: 'kir_estela', ligero: 'kir_brisa', fuerte: 'kir_vals', puno: 'kir_codo', pie: 'kir_giro', tecnica: 'kir_luna' }, libre: .61, avance: [.08, .3, .5], curva: [[0, 0], [.18, .15], [.25, .22], [.33, .36], [.48, .5], [.86, .94]] },
+  // Media Luna: solo después de parar o de esquivar por los pelos.
+  kir_replica: { clip: 'Kir_Replica', ini: 0, fin: .98, coste: 0, golpes: [g(.13, .24, 2.3, 1.7, 30, 4.4, true)], enlace: .4, sigue: { arma: 'kir_cola', ligero: 'kir_brisa', fuerte: 'kir_torbellino', puno: 'kir_codo', pie: 'kir_giro', tecnica: 'kir_luna' }, libre: .52, avance: [.06, .22, .7], curva: [[0, 0], [.09, .07], [.15, .13], [.2, .24], [.46, .36], [.7, .6], [1.04, .98]] },
+  kir_palma: { clip: 'Kir_Palma', ini: 0, fin: .66, coste: 4, golpes: [{ ...m('puno_l', .11, .22, 1.35, .85, 9, 2), recto: true }], enlace: .34, sigue: { arma: 'kir_cola', puno: 'kir_codo', ligero: 'kir_petalo', fuerte: 'kir_vals', pie: 'kir_patada', tecnica: 'kir_luna' }, libre: .43, avance: [.05, .22, .5], curva: [[0, 0], [.1, .07], [.16, .14], [.22, .22], [.34, .4], [.56, .66]] },
+  kir_codo: { clip: 'Kir_Codo', ini: 0, fin: .76, coste: 5, golpes: [m('puno_l', .16, .3, 1.35, 1.1, 11, 1.8)], enlace: .4, sigue: { arma: 'kir_cola', puno: 'kir_reves', ligero: 'kir_petalo', fuerte: 'kir_vals', pie: 'kir_giro', tecnica: 'kir_luna' }, libre: .49, avance: [.08, .28, .5], curva: [[0, 0], [.13, .1], [.19, .17], [.26, .3], [.38, .46], [.6, .76]] },
+  kir_reves: { clip: 'Kir_Reves', ini: 0, fin: 1.04, coste: 11, golpes: [m('puno_r', .29, .4, 1.65, 1.7, 26, 6, true)], enlace: .65, sigue: { arma: 'kir_estela' }, libre: .73, avance: [.16, .38, .9], curva: [[0, 0], [.19, .14], [.3, .29], [.37, .4], [.57, .6], [.96, 1.04]] },
   kir_patada: { clip: 'Kir_Patada', ini: 0, fin: .68, coste: 7, golpes: [{ ...m('pie_l', .23, .33, 1.65, .75, 13, 3.3), recto: true }], enlace: .44, sigue: { arma: 'kir_cola', pie: 'kir_giro', puno: 'kir_codo', tecnica: 'kir_luna', ligero: 'kir_petalo', fuerte: 'kir_vals' }, libre: .52, avance: [.03, .25, .5], curva: [[0, 0], [.14, .13], [.21, .26], [.3, .34], [.42, .46], [.6, .68]] },
   kir_giro: { clip: 'Kir_Giro', ini: 0, fin: .9, coste: 12, golpes: [m('pie_l', .39, .5, 1.7, 1.5, 27, 4.8, true)], enlace: .62, sigue: { arma: 'kir_cola', puno: 'kir_reves', tecnica: 'kir_luna' }, libre: .7, avance: [.05, .34, .6], curva: [[0, 0], [.18, .13], [.32, .3], [.39, .44], [.48, .53], [.62, .7], [.82, .9]] },
-  kir_luna: { clip: 'Kir_Luna', ini: 0, fin: 1.12, coste: 28, golpes: [m('pie_r', .2, .35, 1.7, 1, 31, 5.2, true)], libre: .86, avance: [.1, .3, .6], brinco: [.2, .74], curva: [[0, 0], [.18, .14], [.26, .22], [.33, .35], [.5, .48], [.72, .72], [1.08, 1.12]] },
+  kir_luna: { clip: 'Kir_Luna', ini: 0, fin: 1.24, coste: 28, golpes: [m('pie_r', .2, .35, 1.7, 1, 31, 5.2, true)], libre: .9, avance: [.1, .3, .6], brinco: [.2, .74], curva: [[0, 0], [.18, .14], [.26, .22], [.33, .35], [.5, .48], [.72, .72], [.98, .94], [1.26, 1.24]] },
   kir_vuelo: { clip: 'Marcial_Voladora', ini: 0, fin: 1.1, coste: 20, golpes: [{ ...m('pie_r', .3, .54, 1.7, .9, 29, 6.8, true), recto: true }], libre: .82, avance: [.06, .5, 3.9], brinco: [.14, .72], curva: [[0, 0], [.13, .11], [.24, .23], [.3, .36], [.46, .52], [.6, .66], [.74, .78], [1.02, 1.1]] },
   kir_caida: { clip: 'Kir_Caida', ini: 0, fin: 1.7, coste: 40, golpes: [g(.78, .92, 1.95, 1.6, 34, 5.5, true)], libre: 1.24, salto: [.12, .46, .74, 1.02, 2.5], suelo: [.895, 1.1, 0, 1.35], curva: [[0, 0], [.12, .14], [.46, .46], [.8, .68], [.95, .78], [1.03, .91], [1.36, 1.12], [1.88, 1.7]] },
-  kir_remate1: { clip: 'Kir_Petalo', ini: 0, fin: .45, coste: 0, golpes: [g(.2, .33, 2.6, 3, 0, 0, true)], curva: [[0, 0], [.13, .12], [.21, .19], [.29, .34], [.4, .45]] },
-  kir_remate2: { clip: 'Kir_Torbellino', ini: 0, fin: .96, coste: 0, golpes: [g(.28, .47, 2.6, 3, 0, 0, true)], libre: .74, avance: [.12, .44, .4], curva: [[0, 0], [.14, .12], [.24, .26], [.34, .47], [.58, .6], [1.02, .96]] },
+  kir_remate1: { clip: 'Kir_Petalo', ini: 0, fin: .47, coste: 0, golpes: [g(.2, .33, 2.6, 3, 0, 0, true)], curva: [[0, 0], [.13, .12], [.21, .19], [.29, .34], [.42, .47]] },
+  kir_remate2: { clip: 'Kir_Rosa', ini: .1, fin: 1.16, coste: 0, golpes: [g(.43, .55, 2.6, 3, 0, 0, true)], libre: .92, avance: [.12, .5, .4], curva: [[0, .1], [.13, .24], [.24, .38], [.28, .43], [.34, .55], [.62, .7], [1.02, 1.16]] },
   // Luna Rota: el sable en alto, un vals a través de todos y, de lejos, una luna que se parte sobre ellos.
   kir_alba: { clip: 'Kir_Alba', ini: 0, fin: 1.1, coste: 0, golpes: [g(.66, .8, 1, 1, 0, 0, true)], curva: [[0, 0], [.26, .28], [.62, .58], [.76, .8], [1.1, 1.1]] },
   kir_danza1: { clip: 'Kir_Danza', ini: 0, fin: .22, coste: 0, golpes: [g(.03, .16, 1, 1, 0, 0, true)], curva: [[0, 0], [.05, .08], [.17, .22]] },
@@ -285,10 +302,10 @@ export function vuelo([a, b, c, d, alto]: [number, number, number, number, numbe
   return { y: t >= d ? 0 : alto * (1 - (1 - u) ** 2) * (1 - k * k), x: v * v * (3 - 2 * v) };
 }
 
-export type Tipo = Heroe | 'recluta' | 'veterano' | 'campeon' | 'kitsune' | 'kurogane';
+export type Tipo = Heroe | 'recluta' | 'veterano' | 'campeon' | 'kitsune' | 'kurogane' | 'verdugo';
 interface Ficha { nombre: string; vida: number; paso: number; escala: number; /** daño seguido que aguanta sin perder el ataque */ firmeza: number; /** paradas que aguanta antes de rendirse, y segundos que pasa rendido */ temple: number; rendido: number; ataques: [string, number][]; descanso: [number, number]; guardia: number; /** probabilidad de apartarse de un salto; sube si se repiten */ aparta: number;
   /** solo los jefes: lo que se dice de él al entrar. No caen de un solo remate */ jefe?: string;
-  /** a media vida cambia de golpes y descansa menos */ furia?: { ataques: [string, number][]; descanso: [number, number]; /** lo que se lee al enfurecerse */ grito: string } }
+  /** a media vida cambia de golpes y descansa menos */ furia?: { ataques: [string, number][]; descanso: [number, number]; /** lo que se lee al enfurecerse */ grito: string; /** lo primero que hace, si tiene un gesto para ello */ ruge?: string } }
 export const FICHAS: Record<Tipo, Ficha> = {
   guerrero: { nombre: 'Guerrero', vida: 120, paso: 4.8, escala: 1, firmeza: 0, temple: 0, rendido: 0, ataques: [], descanso: [0, 0], guardia: 0, aparta: 0 },
   rai: { nombre: 'Rai', vida: 125, paso: 4.5, escala: 1, firmeza: 0, temple: 0, rendido: 0, ataques: [], descanso: [0, 0], guardia: 0, aparta: 0 },
@@ -304,7 +321,10 @@ export const FICHAS: Record<Tipo, Ficha> = {
   kitsune: { nombre: 'Kitsune', vida: 290, paso: 4.9, escala: 1.14, firmeza: 95, temple: 5, rendido: 4.4, ataques: [['danza', 2.2], ['iai', 1.8], ['coletazo', 1.6], ['rojo', 1.2], ['acecho', 1]], descanso: [.8, 1.6], guardia: .22, aparta: .5, jefe: 'La máscara del zorro blanco',
     furia: { ataques: [['danza', 1.8], ['acecho', 1.8], ['luna', 1.8], ['iai', 1.8], ['coletazo', 1.2]], descanso: [.5, 1.1], grito: 'La máscara despierta' } },
   kurogane: { nombre: 'Kurogane', vida: 270, paso: 4.3, escala: 1.2, firmeza: 105, temple: 6, rendido: 4.8, ataques: [['tenaza', 2.2], ['martillo', 1.8], ['ariete', 1.6], ['coz', 1.2], ['rojo', 1]], descanso: [.9, 1.7], guardia: .26, aparta: .25, jefe: 'El acero que guarda el distrito',
-    furia: { ataques: [['martillo', 1.8], ['tenaza', 1.6], ['yunque', 1.8], ['ariete', 1.8], ['coz', 1]], descanso: [.6, 1.2], grito: 'El acero arde' } }
+    furia: { ataques: [['martillo', 1.8], ['tenaza', 1.6], ['yunque', 1.8], ['ariete', 1.8], ['coz', 1]], descanso: [.6, 1.2], grito: 'El acero arde' } },
+  // No está en ninguna oleada: solo se le encuentra en su duelo de prueba (?modo=coliseo&duelo=verdugo).
+  verdugo: { nombre: 'El Verdugo', vida: 275, paso: 3.9, escala: 1.1, firmeza: 125, temple: 6, rendido: 4.8, ataques: [['ver_siega', 2.2], ['ver_losa', 1.8], ['ver_garra', 1.8], ['ver_cornada', 1.4], ['ver_salto', 1.2], ['ver_juicio', 1.2]], descanso: [.9, 1.8], guardia: .16, aparta: .25, jefe: 'El que cumple la última sentencia',
+    furia: { ataques: [['ver_fragua', 1.9], ['ver_molino', 1.7], ['ver_juicio', 1.7], ['ver_garra', 1.4], ['ver_cornada', 1.4], ['ver_salto', 1.3]], descanso: [.6, 1.3], grito: 'El fuego despierta', ruge: 'ver_rugido' } }
 };
 export const OLEADAS: Tipo[][] = [['recluta'], ['recluta', 'recluta'], ['veterano', 'recluta'], ['veterano', 'veterano'], ['campeon'], ['kitsune']];
 /** En la explanada de la ciudad cierra otro jefe. Kitsune sigue en la Plaza del Ocaso. */
@@ -324,7 +344,7 @@ export interface Luchador {
   /** dónde va a caer, desde qué rumbo saltó y sobre quién */ cae?: { x: number; z: number; dir: number; a?: number };
   // solo los rivales
   /** le han esquivado el golpe rojo: queda vendido al acabarlo */ abierto?: boolean;
-  espera: number; puesto: number; quiere?: string; vuelta: number; /** hacia dónde camina, si no es hacia donde mira */ rumbo?: number; /** golpes seguidos recibidos, y cuánto le queda de no dejarse parar */ racha: number; harto: number; /** pasó de media vida */ furia?: boolean;
+  espera: number; puesto: number; quiere?: string; vuelta: number; /** hacia dónde camina, si no es hacia donde mira */ rumbo?: number; /** golpes seguidos recibidos, y cuánto le queda de no dejarse parar */ racha: number; harto: number; /** pasó de media vida */ furia?: boolean; /** ya ha dado su grito */ rugio?: boolean;
 }
 export interface Orden { mx: number; mz: number; correr: boolean; guardia: boolean; ligero?: boolean; fuerte?: boolean; /** J */ arma?: boolean; /** M */ puno?: boolean; /** coma */ pie?: boolean; /** punto */ tecnica?: boolean; saltar?: boolean; esquivar?: boolean; fijar?: boolean; /** O, P o Ñ */ especial?: boolean }
 export type Suceso =
@@ -385,6 +405,7 @@ export class Partida {
   remate?: { a: number; dir: number; t: number; yo: [number, number, number, number]; el: [number, number, number, number] };
   /** de 0 a 100: con la barra llena se puede soltar el especial. Se empieza con ella llena */ espiritu: number = ESPECIAL.lleno; especial?: Especial; private pide = 0;
   yo: Luchador; /** golpes de quien juega */ heroe = HEROES.guerrero; rivales: Luchador[] = []; sucesos: Suceso[] = []; fijado?: number;
+  /** segundos que quedan para soltar el contragolpe, tras parar o esquivar por los pelos (solo quien tiene `replica`) */ contra = 0;
   private reposo = 0; private falta = 1.2; private memoria?: { que: Boton | 'saltar' | 'esquivar'; t: number }; private semilla: number; private ids = 0; private alzada = false; private alzo = -9; private ventana = PARADA; /** saltos recientes: los rivales les cogen el aire */ private saltos = 0;
 
   constructor(semilla = 1) { this.semilla = semilla; this.yo = this.nuevo('guerrero', 0, 4, Math.PI); }
@@ -443,7 +464,10 @@ export class Partida {
     const a = ATAQUES[nombre]; this.memoria = undefined; if (!this.gasta(a.coste)) return false;
     this.yo.giro = this.apunta(o); this.empieza(this.yo, nombre); return true;
   }
+  /** Con qué se abre una serie. Tras parar o esquivar por los pelos, J, K y L sueltan el contragolpe de quien lo tenga. */
+  private conQue(b: Boton) { const { replica, inicia } = this.heroe; return replica && this.contra > 0 && (b === 'arma' || b === 'ligero' || b === 'fuerte') ? replica : inicia[b]; }
   private empieza(l: Luchador, nombre: string) {
+    if (l === this.yo && nombre === this.heroe.replica) this.contra = 0;
     const a = ATAQUES[nombre], seguido = l.clip === a.clip && Math.abs(l.tClip - a.ini) < .15;
     this.pasa(l, 'ataque'); l.rumbo = undefined; l.ataque = a; l.nombreAtaque = nombre; l.tocados.clear(); if (a.salto && l !== this.yo) l.cae = { x: l.x, z: l.z, dir: l.giro, a: this.yo.id }; if (!seguido) this.anima(l, a.clip, a.ini);
   }
@@ -567,7 +591,7 @@ export class Partida {
   }
   private muevoYo(dt: number, o: Orden) {
     const yo = this.yo, quiere = this.memoria?.que, pega = quiere === 'saltar' || quiere === 'esquivar' ? undefined : quiere, anda = Math.hypot(o.mx, o.mz) > .15;
-    if (yo.estado === 'muerto') return;
+    if (yo.estado === 'muerto') return; this.contra = Math.max(0, this.contra - dt);
     if ((this.reposo -= dt) <= 0) this.aguante = Math.min(this.aguanteMax, this.aguante + dt * 30 * (yo.estado === 'guardia' ? .35 : 1));
     if (this.fijado !== undefined && this.buscar(this.fijado)?.estado === 'muerto') this.fijado = this.cerca(14)?.id;
     if (yo.estado === 'ataque') {
@@ -589,11 +613,12 @@ export class Partida {
       if (quiere === 'fuerte' && this.remato()) return;
       if (o.guardia && !this.alzada && yo.t > .1) { this.alza(); return; }      // volver a pulsar es volver a parar
       if (quiere === 'saltar' && yo.t > .12 && this.salto(o)) return;
-      if (pega && yo.t > .12 && this.ataco(this.heroe.inicia[pega], o)) return;
+      if (pega && (yo.t > .12 || this.contra > 0) && this.ataco(this.conQue(pega), o)) return;
       if (!o.guardia && yo.t > .22) this.pasa(yo, 'libre');
     }
     if (yo.estado !== 'libre') return;
     if (quiere === 'esquivar' && this.ruedo(o)) return;
+    if (this.contra > 0 && pega && this.conQue(pega) === this.heroe.replica && (pega === 'fuerte' && this.remato() || this.ataco(this.heroe.replica!, o))) return;
     if (quiere === 'arma' && this.ataco(this.heroe.inicia.arma, o)) return;
     if (quiere === 'ligero' && this.ataco(o.correr && yo.v > 5 ? this.heroe.embiste : this.heroe.inicia.ligero, o)) return;
     if ((quiere === 'puno' || quiere === 'pie' || quiere === 'tecnica') && this.ataco((quiere !== 'puno' || this.heroe.puno) && o.correr && yo.v > 5 ? this.heroe.arrolla : this.heroe.inicia[quiere], o)) return;
@@ -623,6 +648,7 @@ export class Partida {
     if (yo.estado === 'muerto') { r.v = Math.max(0, r.v - dt * 14); this.camina(r); return; }
     // ve venir un golpe y levanta la guardia
     if (yo.estado === 'ataque' && yo.t < dt * 1.5 && d < 2.6 && this.azar() < f.guardia) { this.pasa(r, 'guardia'); r.dura = .55 + this.azar() * .5; r.v = 0; r.giro = mira; this.anima(r, 'Sword_Block', .05, 3); return; }
+    if (r.furia && f.furia!.ruge && !r.rugio) { r.rugio = true; r.quiere = f.furia!.ruge; }
     if (r.harto > 0 && !r.quiere && d < 3.2) r.quiere = ataques[0][0];
     const atacan = this.rivales.filter(x => x !== r && x.estado !== 'muerto' && (x.estado === 'ataque' || x.quiere)).length, caben = this.oleada >= 4 ? 2 : 1;
     if (!r.quiere && r.espera <= 0 && atacan < caben && this.fase === 'lucha') { let n = this.azar() * ataques.reduce((s, x) => s + x[1], 0); r.quiere = ataques.find(x => (n -= x[1]) < 0)![0]; if (atacan && r.quiere === 'rojo') r.quiere = ataques[0][0]; }
@@ -656,17 +682,17 @@ export class Partida {
       if (a.avance) { const [t0, t1, m] = a.avance, tramo = Math.max(0, Math.min(l.tClip, t1) - Math.max(antes, t0)) / (t1 - t0) * m; if (tramo > 0 && (this.remate && l === this.yo || !quien.some(q => this.delante(l, q, 1.05)))) { l.x += Math.sin(l.giro) * tramo; l.z += Math.cos(l.giro) * tramo; } }
       if (a.salto && l.cae) this.vuela(l, a, dt);
       if (a.brinco) (['salta', 'cae'] as const).forEach((tipo, k) => { if (antes < a.brinco![k] && l.tClip >= a.brinco![k]) this.sucesos.push({ tipo, de: l.id }); });
-      if (a.suelo && antes < a.suelo[0] && l.tClip >= a.suelo[0]) { const [, z, x, fuerza] = a.suelo, k = FICHAS[l.tipo].escala, s = Math.sin(l.giro), c = Math.cos(l.giro); this.sucesos.push({ tipo: 'suelo', de: l.id, x: l.x + (s * z + c * x) * k, z: l.z + (c * z - s * x) * k, dir: l.giro, fuerza: fuerza * k }); }
+      if (a.suelo) for (const da of a.suelos ? [a.suelo, ...a.suelos] : [a.suelo]) if (antes < da[0] && l.tClip >= da[0]) { const [, z, x, fuerza] = da, k = FICHAS[l.tipo].escala, s = Math.sin(l.giro), c = Math.cos(l.giro); this.sucesos.push({ tipo: 'suelo', de: l.id, x: l.x + (s * z + c * x) * k, z: l.z + (c * z - s * x) * k, dir: l.giro, fuerza: fuerza * k }); }
       a.golpes.forEach((h, i) => {
         if (this.especial && l === this.yo) return;      // sus cortes los lleva `dirige`
-        if (antes < h.desde - SILBA && l.tClip >= h.desde - SILBA) this.sucesos.push({ tipo: 'corte', de: l.id, fuerte: !!h.fuerte });
+        if (!h.fuego && antes < h.desde - SILBA && l.tClip >= h.desde - SILBA) this.sucesos.push({ tipo: 'corte', de: l.id, fuerte: !!h.fuerte });
         if (l.tClip < h.desde || antes > h.hasta) return;
         if (this.remate && l === this.yo) { if (!l.tocados.has('remate')) { l.tocados.add('remate'); this.corta(l.nombreAtaque === this.heroe.remate[0] ? 1 : 2); } return; }
-        for (const q of quien) { const k = i + ':' + q.id; if (l.estado === 'ataque' && q.estado !== 'muerto' && !l.tocados.has(k) && this.alcanza(l, q, a.rojo && this.libra(q) ? { ...h, alcance: h.alcance + .9, arco: 1.6 } : h)) { l.tocados.add(k); this.hiere(l, q, h); } }
+        for (const q of quien) { const k = i + ':' + q.id; if (l.estado === 'ataque' && q.estado !== 'muerto' && !l.tocados.has(k) && this.alcanza(l, q, h.fuego ? { ...h, alcance: h.alcance * Math.min(1, (l.tClip - h.desde) / (h.hasta - h.desde) + .15) } : a.rojo && this.libra(q) ? { ...h, alcance: h.alcance + .9, arco: 1.6 } : h)) { l.tocados.add(k); this.hiere(l, q, h); } }
       });
       if (l.estado === 'ataque' && a.salto && l.tocados.size && l.tClip >= a.golpes[0].hasta) { this.pasa(l, 'rebote'); l.v = 0; this.anima(l, 'NinjaJump_Land', 0, 1); l.serie++; }
       if (l.estado === 'ataque' && l.abierto && l.tClip > a.golpes[a.golpes.length - 1].hasta + .12 && !this.gastaTemple(l, 1)) this.aturde(l, 1.7);
-      if (l.estado === 'ataque' && l.tClip >= a.fin && !(this.especial && l === this.yo)) { this.pasa(l, 'libre'); l.v = 0; if (a.vuelta) { this.anima(l, a.vuelta, 0, 1); l.vuelta = 1; } }
+      if (l.estado === 'ataque' && l.tClip >= a.fin && !(this.especial && l === this.yo) && !(this.remate && l === this.yo && l.nombreAtaque === this.heroe.remate[0]) /* al primer tajo del remate siempre lo sigue el segundo */) { this.pasa(l, 'libre'); l.v = 0; if (a.vuelta) { this.anima(l, a.vuelta, 0, 1); l.vuelta = 1; } }
     } else if (l.estado === 'rebote') {
       const u = Math.min(1, l.t / REBOTE); v = 0; l.y = 2 * u * (1 - u); const s = 5.6 * (1 - u) * dt; l.x -= Math.sin(l.giro) * s; l.z -= Math.cos(l.giro) * s; if (u >= 1) { this.pasa(l, 'libre'); l.v = 0; }
     } else if (l.estado === 'esquiva') {
@@ -693,10 +719,10 @@ export class Partida {
   private hiere(l: Luchador, q: Luchador, h: Golpe) {
     const dir = Math.atan2(q.x - l.x, q.z - l.z), x = q.x - Math.sin(dir) * .35, z = q.z - Math.cos(dir) * .35, mio = l === this.yo;
     if (q.estado === 'caido' || q.estado === 'rematado' || (this.remate || this.especial) && q === this.yo) return;                       // en el suelo nadie remata
-    const rojo = !!l.ataque?.rojo; if (this.libra(q)) { this.sucesos.push({ tipo: 'esquiva', de: q.id }); if (rojo) { l.abierto = true; this.sucesos.push({ tipo: 'abierto', de: l.id }); } if (q === this.yo && q.estado === 'esquiva') { this.lento = .4; this.gana(ESPECIAL.porEsquiva); this.aguante = Math.min(this.aguanteMax, this.aguante + 14); } return; }
+    const rojo = !!l.ataque?.rojo; if (this.libra(q)) { this.sucesos.push({ tipo: 'esquiva', de: q.id }); if (rojo) { l.abierto = true; this.sucesos.push({ tipo: 'abierto', de: l.id }); } if (q === this.yo && q.estado === 'esquiva') { this.lento = .4; if (this.heroe.replica) this.contra = 1; this.gana(ESPECIAL.porEsquiva); this.aguante = Math.min(this.aguanteMax, this.aguante + 14); } return; }
     if (q.estado === 'rebote' && q.t < .15) return;
     if (q.estado === 'guardia' && !rojo && !h.bajo && Math.abs(giroCorto(dir + Math.PI - q.giro)) < 1.25) {
-      if (q === this.yo && q.t < this.ventana) { this.alzo = -9; this.sucesos.push({ tipo: 'parada', de: q.id, a: l.id, x, z }); this.pesa('parada'); this.gana(ESPECIAL.porParada); this.aguante = Math.min(this.aguanteMax, this.aguante + 10); q.ex += Math.sin(dir) * 1.4; q.ez += Math.cos(dir) * 1.4; l.ex -= Math.sin(dir) * .9; l.ez -= Math.cos(dir) * .9; this.gastaTemple(l, 1); return; }
+      if (q === this.yo && q.t < this.ventana) { this.alzo = -9; this.sucesos.push({ tipo: 'parada', de: q.id, a: l.id, x, z }); this.pesa('parada'); if (this.heroe.replica) this.contra = .8; this.gana(ESPECIAL.porParada); this.aguante = Math.min(this.aguanteMax, this.aguante + 10); q.ex += Math.sin(dir) * 1.4; q.ez += Math.cos(dir) * 1.4; l.ex -= Math.sin(dir) * .9; l.ez -= Math.cos(dir) * .9; this.gastaTemple(l, 1); return; }
       this.sucesos.push({ tipo: 'bloqueo', de: q.id, a: l.id, x, z }); q.ex += Math.sin(dir) * h.empuje * .6; q.ez += Math.cos(dir) * h.empuje * .6; this.pesa('roce');
       if (q === this.yo) { this.aguante -= h.dano * this.heroe.cubre; this.reposo = .7; if (this.aguante <= 0) { this.aguante = 0; this.aturde(q, .9); } } else if (h.fuerte) this.aturde(q, 1.1);
       return;

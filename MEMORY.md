@@ -156,6 +156,44 @@ Son preferencias que el usuario dio allí. Confírmalas si este juego toma otro 
 - Publicado en SoloWarriors el 29-12-2026 a petición del usuario (`79f0830`), con la Kira de pelo blanco y máscara, que aceptó en lugar de la roja que había allí. Allí llevan las teclas, el Ki, el Maná, las armas y el nivel de ese juego. Se copiaron los modelos de `salida/web` y el movimiento, los golpes y los efectos de `three/src/combate`, en `arpg/src/tlw2/vivo`.
 - Diferencias a propósito: en una serie solo derriba el último golpe, los primeros empujan menos y la luna de Kira se gira hacia la cámara. Si se rehace un modelo aquí, hay que volver a copiarlo allí.
 
+### Rediseño de Kira y Ren con láminas del usuario, 29-12-2026
+
+- El usuario dio una lámina para cada uno y los pidió idénticos en detalle, cara, proporciones y postura. En estos dos mandan las proporciones de la lámina sobre la tabla. **Desde el 30-12-2026 los lleva SoloWarriors, a petición suya. El juego de este proyecto sigue con los anteriores.**
+- Cuerpos nuevos `espadachina` (Kira) y `cazador` (Ren) en `salida/personajes`. Los demás no cambian. La postura y las medidas de cada lámina están en `recursos/laminas/`; las comparaciones, en `salida/vistas/kira/` y `salida/vistas/ren/`. La Kira anterior está en `salida/armaduras/kira_clasica/`.
+- 30-12-2026, correcciones del usuario a Kira: el cuello se ensanchaba hacia arriba, las orejas se veían mal, la mandíbula seguía hasta la oreja y el mentón salió primero robusto y después largo. Ahora: cuello recto, oreja propia separada de la mandíbula y barbilla corta y redonda. No volver a lo anterior.
+- No hornear sin `--salida` hasta que los apruebe: escribiría encima de los archivos que usa el juego.
+- Las espaldas son propuesta de Claude. El verde azulado de Ren es metal, sin luz: el neón sigue siendo del Último Guerrero.
+
+### Ren con otra figura y la espada Derkinig, 30-12-2026
+
+- El usuario dio una lámina nueva para Ren (chaqueta corta azul y negra, pelo blanco en punta, mandoble de dragón) y pidió rehacerlo idéntico en Blender. El Ren anterior se conserva entero.
+- 30-12-2026: el usuario lo aprobó tal como está. No cambiarlo sin que lo pida. El mismo día pidió «ahora exporta este Ren a SoloWarriors»: hecho, en lugar del anterior, y publicado allí el mismo día junto con la Kira nueva, a petición suya (`91e1911`). Allí pelea con el mandoble, con efectos violetas. El Ren que tenía SoloWarriors está en `salida/armaduras/ren_cazador/solowarriors-30-12-2026.zip`. **El juego de este proyecto sigue con el de antes.**
+- Archivos con nombre propio, `ren_derkinig`: traje en `armadura_derkinig.py`, cuerpo `mercenario`, medidas en `recursos/laminas/ren_derkinig.json` y comparaciones en `salida/vistas/ren_derkinig/`. [Cómo se hizo](docs/traje-ren.md).
+- Corrección del usuario: «fíjate bien en la postura, en especial al de perfil, esa es la correcta». La postura de pie sale de la vista de perfil y está en `ren_derkinig_pie.json`. La del dibujo grande, vista desde abajo, solo sirve para calcar.
+- Por decidir si se lleva también al juego de este proyecto: allí Ren pelea hoy con dos hojas cortas.
+
+### Combate de Kira y Ren rehecho, 30-12-2026
+
+- El usuario pidió «mejora sus movimientos, ataques, combate». Cambian reposo, guardia, carrera, esquiva, golpes y estelas de los dos. No cambian sus modelos en el juego: los nuevos siguen sin aprobar.
+- Los golpes ya no vuelven a la guardia entre uno y otro: cada uno empieza donde acabó el anterior y pasa el pie contrario.
+- `replica`, en `HEROES`: tras una parada justa o una esquiva por los pelos, J, K o L sueltan un contragolpe sin coste. De momento solo lo tienen ellos.
+- Sus estelas pintan solo el tajo, sin la carga, y acaban en punta (`sinCarga`, en `figura.ts`).
+- Fallo corregido para todos: a veces el remate se cortaba tras el primer tajo y el rival no moría. Al hacha le pasaba siempre. Al arreglarlo, el hacha gana 37 de 40 esquivando y 33 parando, y Ronin 33 parando: **falta reajustar su dificultad, si el usuario quiere.**
+- Por confirmar, decisiones de Claude: los nombres Rosa, Rueca, Media Luna y Contraluz, y el contragolpe.
+- 30-12-2026: el usuario pidió «exporta estos personajes a SoloWarriors, reemplaza a los Ren y Kira». Hecho y publicado el 30-12-2026; el Ren de aquel encargo lo sustituyó después el del mandoble. Se quitaron las letras «LAVIA» de la katana de Kira.
+- Correcciones suyas al verlos allí: Kira tenía «postura de robot» y después «los hombros muy caídos». El reposo nuevo solo está en SoloWarriors: peso en una pierna, cadera y hombros en sentidos opuestos, brazos sueltos y clavículas que no siguen al brazo que cuelga.
+- Aquí el contragolpe se pierde si se pulsa pronto, en plena voltereta. En SoloWarriors está arreglado (`CORTA`, en `reglas.ts`). Aquí se probó y se deshizo: esquivando casi todo, Kira pasaba de ganar 22 a 38 de 40 y Ren de 19 a 36. Para traerlo hay que endurecer antes otra cosa.
+
+## El Verdugo, jefe de los cuernos, 30-12-2026
+
+- El usuario dio una lámina (caballero demonio con cuernos, púas, calavera al cinto, faldón roto y martillo en llamas) y pidió un jefe enemigo idéntico, en Blender. [Guía](docs/traje-verdugo.md).
+- 30-12-2026: el usuario lo aprobó tal como está. No cambiarlo sin que lo pida. Pidió no llevarlo a ningún juego: no añadirlo al combate ni a SoloWarriors hasta que lo diga.
+- Cuerpo nuevo, `coloso`. Los demás no cambian. Corrección del usuario: «la cadera está rara, la anatomía rara». Cintura, cadera y muslo hacen ahora una sola curva: no volver al escalón.
+- La espalda, los costados, la pierna derecha y la cara oculta del martillo son propuesta de Claude, aprobada con el conjunto. El nombre es provisional. El logotipo de la lámina es de otra marca y no se copia: antes de publicarlo hay que comprobar de quién es el diseño.
+- 30-12-2026: el usuario pidió «hazle sus golpes, movimientos y efectos de combate». Tiene reposo, carrera, ocho golpes, rugido y fuego vivo. Sigue fuera de las oleadas y de la página de inicio: se prueba en `combate.html?modo=coliseo&duelo=verdugo`. Su modelo no cambia.
+- Por confirmar, decisiones de Claude: los golpes y sus nombres, 275 de vida, la furia a media vida y el Juicio, golpe rojo cuya llama corre por el suelo y se evita hacia un lado.
+- Es el primer jefe con cuerpo, arma y golpes suyos: `propio`, en `JEFES` (`figura.ts`). Los demás siguen con el cuerpo del guerrero. A solas es tan difícil como Kurogane.
+
 ## Reposo y golpes menos rígidos, 29-12-2026
 
 - El usuario pidió mejorar los reposos y que los movimientos de combate dejaran de verse rígidos, en todos los personajes. Se cambió solo el movimiento: `reglas.ts` quedó idéntico, así que no varían daño, tiempos ni dificultad.
@@ -376,6 +414,7 @@ Son preferencias que el usuario dio allí. Confírmalas si este juego toma otro 
 
 - El usuario pidió recrear los maniquíes de prueba y el coliseo simple, y una herramienta para crear personajes. Corrección suya: **no es una página estática, es una skill que usan Claude y Codex y que mejora con cada personaje**. Los personajes se hacen conversando, para ir más rápido y con mejor acabado.
 - La skill es `.claude/skills/crear-personajes` y `.agents/skills` la enlaza para Codex. Sus correcciones van a `aprendido.md`. Una corrección que se repite se arregla en el código.
+- 29-12-2026: a petición del usuario se puede llamar desde cualquier proyecto. `~/.claude/skills/crear-personajes` y `~/.agents/skills/crear-personajes` son enlaces a la de aquí: hay una sola. Si esta carpeta se mueve o cambia de nombre, hay que rehacerlos. Trabaja y guarda siempre en esta carpeta.
 - `three/src/creador/catalogo.json` es el único sitio donde se añaden trajes, piezas, colores, armas y márgenes. Lo leen la página, Blender y `herramientas/piezas.mjs`.
 - El maniquí sale de MPFB con las formas de hombre, mujer, músculo, peso, altura, edad y rostro. Su punto de partida es el cuerpo del guerrero, y por eso las armaduras le ajustan sin tocarlas. Ni el guerrero ni la guerrera guardada cambian.
 - `creador.py` y `three/src/creador/{cuerpo,armario}.ts` repiten las mismas cuentas de ajuste. Un cambio en uno va también al otro.
@@ -417,6 +456,11 @@ Son preferencias que el usuario dio allí. Confírmalas si este juego toma otro 
 - Se conserva la vista ARPG alta: lo alto va siempre al norte del camino. En los caminos apartados manda su propia hora del día y no se anuncian capítulos. Los viajes guardados antes siguen valiendo.
 - Por confirmar, decisiones de Claude: los nombres de caminos y lugares, que descubrir un lugar llene el aguante, y que todos sean opcionales.
 - Falta medir los tiempos con la máquina en calma: el 29-12-2026 otros procesos la ocupaban y los lugares nuevos costaban lo mismo que la senda de siempre y que la capital, que no había cambiado.
+- 29-12-2026: el usuario pidió mejorar «las texturas y arte de los caminos, árboles, arbustos, monumentos, antorchas, faroles, fuego (efecto de iluminación)». Solo cambia esta senda; la capital conserva sus sombreadores y sus datos.
+- El fuego es una llama dibujada a tres tonos, con brasas y humo. Las ocho luces más próximas al guerrero laten, tiñen piedra, hierba y hojas, se reflejan en charcos y agua, y guerrero y rivales les hacen sombra. Naranja y ámbar, nunca rojo puro, que avisa del golpe imparable. Fuego violeta solo en el santuario del zorro.
+- Hay una hoguera en cada descanso, braseros o cestas de fuego alrededor de las explanadas y antorchas en los caminos. Ningún fuego queda dentro de un combate ni en medio de la senda: lo vigila una prueba.
+- Rendimiento: un bucle sobre las luces en el sombreador del suelo costaba 10 ms por fotograma en Metal, aunque no hiciera nada. Va desenrollado. Con la máquina cargada, 20,9 ms de media frente a 17,8 de la versión anterior a 2048 × 1536. Falta medirlo en calma.
+- Por confirmar, decisiones de Claude: que haya fuego encendido también de día, más tenue, y los charcos en el bosque y los arces.
 
 ## La Capital del Dragón, 29-12-2026
 

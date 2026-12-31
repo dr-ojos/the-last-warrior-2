@@ -34,13 +34,15 @@ const GOLPES: Record<string, { talla: number; y: number; z: number; sube?: numbe
   err_horizonte: { talla: 2.0, y: 1.25, z: 1.3 }, err_golondrina: { talla: 2.3, y: 1.4, z: 1.2, sube: .4 }, err_iai: { talla: 2.4, y: 1.2, z: 1.4 }, err_raiz: { talla: 1.9, y: .35, z: 1.3 }, err_derrumbe: { talla: 2.8, y: .5, z: 1.2 }, err_caida: { talla: 3.0, y: .4, z: 1 },
   // Ren: cortos y seguidos
   ren_pomo: { talla: 1.1, y: 1.35, z: .75 }, ren_codo: { talla: 1.4, y: 1.35, z: .7 }, ren_quiebro: { talla: 2.1, y: 1.3, z: .85 }, ren_patada: { talla: 1.8, y: 1.1, z: 1 }, ren_talon: { talla: 2.3, y: 1.4, z: .95 }, ren_tornado: { talla: 2.7, y: 1.4, z: 1 }, ren_vuelo: { talla: 2.8, y: 1.15, z: 1.1 },
-  ren_tijera: { talla: 1.8, y: 1.3, z: 1.1 }, ren_ascenso: { talla: 2.3, y: 1.4, z: .8, sube: .7 }, ren_sombra: { talla: 2.3, y: 1.2, z: 1.3 }, ren_siega: { talla: 1.7, y: .35, z: 1.1 }, ren_guillotina: { talla: 2.5, y: .6, z: 1 }, ren_caida: { talla: 2.8, y: .4, z: .9 },
+  ren_rueca: { talla: 1.5, y: 1.3, z: 1.1 }, ren_doble: { talla: 1.9, y: .8, z: 1.2 }, ren_replica: { talla: 2.2, y: 1.35, z: 1.1, sube: .5 }, ren_tijera: { talla: 2.1, y: 1.25, z: 1.2 }, ren_ascenso: { talla: 2.3, y: 1.4, z: .8, sube: .7 }, ren_sombra: { talla: 2.3, y: 1.2, z: 1.3 }, ren_siega: { talla: 1.7, y: .35, z: 1.1 }, ren_guillotina: { talla: 2.5, y: .6, z: 1 }, ren_caida: { talla: 2.8, y: .4, z: .9 },
   // Kira: giros amplios
   kir_palma: { talla: 1.3, y: 1.3, z: .8 }, kir_codo: { talla: 1.4, y: 1.3, z: .7 }, kir_reves: { talla: 2.1, y: 1.35, z: .85 }, kir_patada: { talla: 1.8, y: 1.1, z: 1 }, kir_giro: { talla: 2.3, y: 1.35, z: .95 }, kir_luna: { talla: 2.6, y: 1.3, z: .8, sube: .7 }, kir_vuelo: { talla: 2.8, y: 1.15, z: 1.1 },
-  kir_aguijon: { talla: 1.8, y: 1.3, z: 1.6 }, kir_estela: { talla: 2.4, y: 1.2, z: 1.4 }, kir_cola: { talla: 1.9, y: .35, z: 1.2 }, kir_eclipse: { talla: 2.6, y: .6, z: 1.1 }, kir_caida: { talla: 2.9, y: .4, z: .9 },
+  kir_rosa: { talla: 1.7, y: 1.2, z: 1.2 }, kir_vals: { talla: 2.0, y: 1.2, z: 1.2 }, kir_torbellino: { talla: 2.2, y: 1.35, z: 1.2 }, kir_replica: { talla: 2.4, y: 1.25, z: 1.3 }, kir_aguijon: { talla: 2.1, y: 1.25, z: 1.7 }, kir_estela: { talla: 2.4, y: 1.2, z: 1.4 }, kir_cola: { talla: 1.9, y: .35, z: 1.2 }, kir_eclipse: { talla: 2.6, y: .6, z: 1.1 }, kir_caida: { talla: 2.9, y: .4, z: .9 },
   // La Capitana: el guantelete, el hombro y la bota empujan de frente
   cap_guantelete: { talla: 1.35, y: 1.3, z: .85 }, cap_guarda: { talla: 1.4, y: 1.35, z: .75 }, cap_hombro: { talla: 2.5, y: 1.15, z: .95 }, cap_bota: { talla: 2.0, y: 1.1, z: 1 }, cap_media: { talla: 2.2, y: 1.35, z: .95 }, cap_rodilla: { talla: 2.6, y: 1.2, z: .9, sube: .35 }, cap_carga: { talla: 3.0, y: 1.15, z: 1.1 },
-  cap_lanzada: { talla: 1.9, y: 1.3, z: 1.6 }, cap_avance: { talla: 2.5, y: 1.25, z: 1.6 }, cap_rasante: { talla: 1.9, y: .35, z: 1.2 }, cap_sentencia: { talla: 2.7, y: .55, z: 1.1 }, cap_caida: { talla: 2.9, y: .4, z: 1 }
+  cap_lanzada: { talla: 1.9, y: 1.3, z: 1.6 }, cap_avance: { talla: 2.5, y: 1.25, z: 1.6 }, cap_rasante: { talla: 1.9, y: .35, z: 1.2 }, cap_sentencia: { talla: 2.7, y: .55, z: 1.1 }, cap_caida: { talla: 2.9, y: .4, z: 1 },
+  // El Verdugo: el martillo y los cuernos desplazan todo el aire que tienen delante
+  ver_siega: { talla: 2.1, y: 1.3, z: 1.3 }, ver_losa: { talla: 2.2, y: .5, z: 1.4 }, ver_garra: { talla: 1.8, y: 1.2, z: 1 }, ver_cornada: { talla: 1.6, y: 1.25, z: 1.1, sube: .12 }, ver_salto: { talla: 2.4, y: .45, z: 1.3 }, ver_juicio: { talla: 2.4, y: .5, z: 1.5 }, ver_fragua: { talla: 2.2, y: .5, z: 1.4 }, ver_molino: { talla: 2.1, y: 1.3, z: 1.4 }
 };
 /** Desde este tamaño el golpe empuja también el aire del suelo. */
 const GRANDE = 1.8;

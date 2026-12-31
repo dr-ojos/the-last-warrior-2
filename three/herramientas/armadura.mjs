@@ -22,7 +22,9 @@ const LIGERO = { shinobi: { placa: [.24, .003], cuerda: [.22, .004], tela: [.28,
   xiake: { rostro: [.95, .0002], piel: [.60, .0010], pelo: [.38, .0016], porcelana: [.34, .0009], traje: [.24, .0022], cinta: [.45, .0014], cuero: [.6, .001] },
   errante: { rostro: [.95, .0002], piel: [.60, .0010], pelo: [.36, .0016], porcelana: [.34, .0009], traje: [.24, .0022], tela: [.40, .0016], carmin: [.55, .0010], cinta: [.42, .0014], cuero: [.36, .0014], placa: [.36, .0012], mimbre: [.34, .0018] },
   ren: { rostro: [.95, .0002], piel: [.55, .0010], pelo: [.36, .0016], porcelana: [.34, .0009], traje: [.24, .0022], tela: [.42, .0014], carmin: [.40, .0016], cinta: [.42, .0012], cuero: [.36, .0014], placa: [.36, .0012], mimbre: [.34, .0018] },
-  kira: { rostro: [.95, .0002], piel: [.60, .0010], pelo: [.40, .0014], cinta: [.36, .0014], porcelana: [.36, .0009], traje: [.24, .0022], tela: [.42, .0014], carmin: [.52, .0010], cuero: [.36, .0014], placa: [.36, .0012], mimbre: [.34, .0018] },
+  // el dibujo de la chaqueta va en la textura: el relieve de las telas se puede aligerar bastante
+  ren_derkinig: { rostro: [.95, .0002], piel: [.95, .0002], pelo: [.44, .0012], tela: [.30, .0014], mimbre: [.26, .0014], cuero: [.30, .0012], carmin: [.24, .0014], pintura: [.55, .0006], cinta: [.50, .0010], mecanismo: [.50, .0007], neon: [.90, .0004] },
+  kira: { rostro: [.95, .0002], piel: [.60, .0010], pelo: [.46, .0012], cinta: [.60, .0012], porcelana: [.60, .0006], traje: [.30, .0018], tela: [.40, .0014], placa: [.46, .0007], cuerda: [.42, .0010], mecanismo: [.40, .0010], mimbre: [.50, .0008], cuero: [.40, .0010], neon: [.90, .0004] },
   kurogane: { placa: [.42, .0012], porcelana: [.38, .0015], mecanismo: [.30, .002], cuero: [.30, .0020], neon: [.42, .0010], traje: [.22, .004], tela: [.26, .004], cuerda: [.40, .002], carmin: [.28, .003] } }[nombre] ?? {};
 /** piezas que se ven de cerca y llevan labrado menudo: se simplifican aparte, casi sin error, para no perder remaches ni volutas */
 const FINO = { kurogane: { piezas: /^(kabuto|mascara)/, deja: { placa: [.36, .0003], porcelana: [.30, .0004], cuero: [.18, .0016], mecanismo: [.30, .0005], carmin: [.30, .0005], neon: [.40, .0006] } } }[nombre];
@@ -65,6 +67,21 @@ if (SUELTO) {
 /** El labrado de rai son miles de hilos sueltos: aligerar cada uno no basta, así que también se quitan los que miden menos que el error. */
 const poda = (p, ratio, error) => { weldPrimitive(p); const P = p.getAttribute('POSITION'), n = P.getCount(), xyz = new Float32Array(n * 3), v = []; for (let i = 0; i < n; i++) xyz.set(P.getElement(i, v), i * 3); const I = Uint32Array.from(p.getIndices().getArray()), [q] = MeshoptSimplifier.simplify(I, xyz, 3, Math.floor(I.length * ratio / 3) * 3, error, ['Prune']); p.setIndices(doc.createAccessor().setType('SCALAR').setArray(q).setBuffer(raiz.listBuffers()[0])); simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio: 1, error: 0 }); };
 const reduce = nombre === 'rai' ? poda : (p, ratio, error) => { weldPrimitive(p); simplifyPrimitive(p, { simplifier: MeshoptSimplifier, ratio, error }); };
+/** La camiseta de ren_derkinig es la propia piel teñida cara a cara, y al abrirse el cuello del abrigo se veía un borde en dientes. Aquí se pinta recto, un poco más arriba. */
+if (nombre === 'ren_derkinig') {
+  const cuello = (q, f) => { const P = q.getAttribute('POSITION'), T = q.getAttribute('TEXCOORD_0'), I = q.getIndices().getArray(); for (let t = 0; t < I.length; t += 3) { const v = [0, 1, 2].map(k => P.getElement(I[t + k], [])); if (v.some(p => Math.abs(p[0]) < .12 && p[1] > 1.50) && v.every(p => p[1] < 1.68)) f(v, [0, 1, 2].map(k => T.getElement(I[t + k], []))); } };
+  const de = n => [...grupos].filter(([m]) => m.getName().replace(/\.\d+$/, '') === n), [mPiel, pieles] = de('piel')[0], textura = mPiel.getBaseColorTexture(), { data, info: { width: W, height: H, channels: C } } = await sharp(textura.getImage()).raw().toBuffer({ resolveWithObject: true });
+  const alto = 1.615; let pintados = 0;
+  for (const p of pieles) cuello(p, (v, uv) => {
+    const [a, b, c] = uv.map(([x, y]) => [x * W, y * H]), area = (b[0] - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (b[1] - a[1]); if (!area) return;
+    const xs = [a[0], b[0], c[0]], ys = [a[1], b[1], c[1]], R = 3;
+    for (let y = Math.max(0, Math.floor(Math.min(...ys)) - R); y <= Math.min(H - 1, Math.ceil(Math.max(...ys)) + R); y++) for (let x = Math.max(0, Math.floor(Math.min(...xs)) - R); x <= Math.min(W - 1, Math.ceil(Math.max(...xs)) + R); x++) {
+      const px = x + .5, py = y + .5, j = ((px - a[0]) * (c[1] - a[1]) - (c[0] - a[0]) * (py - a[1])) / area, k = ((b[0] - a[0]) * (py - a[1]) - (px - a[0]) * (b[1] - a[1])) / area, i = 1 - j - k, m = R / Math.sqrt(Math.abs(area)); if (Math.min(i, j, k) < -m) continue;
+      if (i * v[0][1] + j * v[1][1] + k * v[2][1] < alto) { const o = (y * W + x) * C; data[o] = 34; data[o + 1] = 34; data[o + 2] = 44; pintados++; }
+    }
+  });
+  textura.setImage(await sharp(data, { raw: { width: W, height: H, channels: C } }).png().toBuffer()).setMimeType('image/png'); console.log(`  cuello: camiseta hasta ${alto.toFixed(3)} m, ${pintados} puntos`);
+}
 const armazon = raiz.listNodes().find(n => n.listChildren().includes(piel.listJoints()[0]));
 for (const [material, partes] of grupos) {
   material.setName(material.getName().replace(/\.\d+$/, ''));      // Blender numera los nombres repetidos

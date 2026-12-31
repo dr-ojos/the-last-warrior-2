@@ -24,13 +24,14 @@ export const COLORES: Record<string, Color3> = {
   xiake: { tinta: '#07070f', cuerpo: '#8d9bd0', luz: '#ffffff' },
   errante: { tinta: '#1c0c05', cuerpo: '#f07a36', luz: '#fff0cf' }, ren: { tinta: '#0d0720', cuerpo: '#7f52ff', luz: '#cdf5ff' }, kira: { tinta: '#1e0606', cuerpo: '#ff4a22', luz: '#ffdfa6' }, capitana: { tinta: '#8c0f26', cuerpo: '#ff7d12', luz: '#ffb03c' },
   kitsune: { tinta: '#08060a', cuerpo: '#c1121f', luz: '#fff4ee' },
-  kurogane: { tinta: '#0b0c10', cuerpo: '#8d99a8', luz: '#ffe3dc' }
+  kurogane: { tinta: '#0b0c10', cuerpo: '#8d99a8', luz: '#ffe3dc' },
+  verdugo: { tinta: '#2b0c04', cuerpo: '#ff7a1a', luz: '#ffe8a8' }
 };
 
 /** Quienes empujan aire también con el arma. De los que arden, qué salta de sus golpes: dos chispas, la llama y el humo que la sigue. */
 const PROPIOS: Record<string, { chispa: [string, string]; llama: string; humo: string } | null> = {
   ...porEstilo(({ color: [humo, llama, luz] }) => ({ chispa: [llama, luz] as [string, string], llama, humo })),
-  rai: null, xiake: null, errante: { chispa: ['#ff9440', '#ffd79a'], llama: '#ff8434', humo: '#2b1a13' }, ren: { chispa: ['#9a6bff', '#7fe9ff'], llama: '#7440f2', humo: '#130d26' }, kira: { chispa: ['#ff5426', '#ffc46e'], llama: '#ff4a1e', humo: '#2a0e0c' }, capitana: { chispa: ['#ffb545', '#fff0c4'], llama: '#ffa02c', humo: '#4a0d1a' }
+  rai: null, xiake: null, errante: { chispa: ['#ff9440', '#ffd79a'], llama: '#ff8434', humo: '#2b1a13' }, ren: { chispa: ['#9a6bff', '#7fe9ff'], llama: '#7440f2', humo: '#130d26' }, kira: { chispa: ['#ff5426', '#ffc46e'], llama: '#ff4a1e', humo: '#2a0e0c' }, capitana: { chispa: ['#ffb545', '#fff0c4'], llama: '#ffa02c', humo: '#4a0d1a' }, verdugo: { chispa: ['#ff8a26', '#ffdf8a'], llama: '#ff7a1a', humo: '#1c1210' }
 };
 
 export class Efectos {
@@ -125,6 +126,9 @@ export class Efectos {
     for (let i = 0; i < (fuerte ? 28 : 12); i++) { const a = dir + (Math.random() + Math.random() - 1) * 1.1, v = 2.5 + Math.random() * (fuerte ? 9 : 6); this.motas.pon(x, y + (Math.random() - .5) * .25, z, Math.sin(a) * v, (Math.random() - .15) * v * .6 + sube, Math.cos(a) * v, .22 + Math.random() * .42, (.010 + Math.random() * .016) * g, c.chispa[i % 3 ? 0 : 1], 1); }
     for (let i = 0; i < (fuerte ? 9 : 4); i++) { const l = (Math.random() - .5) * 1.1, v = (fuerte ? 4.8 : 3) * (.4 + Math.random() * .7), humo = i % 3 === 2; this.brumas.pon(x + h * l * .15, y + (Math.random() - .5) * .3, z - s * l * .15, (s + h * l * .55) * v, .3 + Math.random() * .9 + sube, (h - s * l * .55) * v, (humo ? .34 : .16) + Math.random() * .24, (.07 + Math.random() * (fuerte ? .17 : .09)) * g, humo ? c.humo : i % 2 ? c.llama : c.chispa[1], humo ? .5 : .62); }
   }
+  /** una brasa que sube del fuego, y un jirón de humo */
+  brasa(x: number, y: number, z: number, vx: number, vy: number, vz: number, dura: number, talla: number, color: string) { this.motas.pon(x, y, z, vx, vy, vz, dura, talla, color, 1); }
+  humo(x: number, y: number, z: number, vx: number, vy: number, vz: number, dura: number, talla: number, color: string, a: number) { this.brumas.pon(x, y, z, vx, vy, vz, dura, talla, color, a); }
   /** el puño o el pie que está pegando deja un reguero de luz */
   arde(l: Luchador, camino: Camino, m: THREE.Matrix4, dtJuego: number, color: Color3) { this.impetu.arde(l, camino, m, dtJuego, color, this.lejos); }
   polvo(x: number, z: number, cuanto = 5, altura = 0) { for (let i = 0; i < cuanto; i++) { const a = Math.random() * 6.28, v = .4 + Math.random() * 1.3; this.brumas.pon(x + Math.sin(a) * .15, altura + .08, z + Math.cos(a) * .15, Math.sin(a) * v, .25 + Math.random() * .4, Math.cos(a) * v, .5 + Math.random() * .5, .16 + Math.random() * .22, '#b7a58c', .42); } }
